@@ -2084,7 +2084,7 @@ var PAINTED_FRAMES = { "coin": [0, 0, 192, 192], "crystal": [194, 0, 192, 192], 
 var PAINTED_SIZES = { "essence": 14, "icon_ranking": 16, "icon_clan": 16, "icon_menu": 18 };
 
 // src/config/exclusiveArt.js
-var EX_ART = ["attacker_0", "attacker_1", "attacker_2", "attacker_3", "attacker_4", "support_0", "support_1", "support_2", "support_3", "support_4", "collector_0", "collector_1", "collector_2", "collector_3", "collector_4", "specialist_0", "specialist_1", "specialist_2", "specialist_3", "specialist_4", "common_0", "common_1"];
+var EX_ART = ["attacker_0", "attacker_1", "attacker_2", "attacker_3", "attacker_4", "support_0", "support_1", "support_2", "support_3", "support_4", "collector_0", "collector_1", "collector_2", "collector_3", "collector_4", "specialist_0", "specialist_1", "specialist_2", "specialist_3", "specialist_4", "common_0", "common_1", "common_2"];
 var EX_CELL = 144;
 
 // src/data/exclusive.js
