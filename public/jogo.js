@@ -313,6 +313,7 @@ var BALANCE = {
       // +20% em todos os atributos do item
       revealChance: 0.03,
       // qualquer lacrado comum: chance de sair exclusivo
+      // Mítico é sempre exclusivo de uma classe sorteada (drop, lacrado e Altar Lendário → Mítico).
       bossFirst: 1,
       // 1ª vitória em cada chefe: 1 lacrado exclusivo garantido
       bossChance: 0.3,
@@ -2532,6 +2533,7 @@ function rollItem(ilvl, world, force = {}) {
     affixes.push({ attr, roll: round2(0.7 + Math.random() * 0.3) });
   }
   const diff = force.diff ?? itemDiffFor(ilvl);
+  if (rarity >= 4 && !force.cls) force = { ...force, cls: pick(EX_CLASS_IDS) };
   if (force.cls && EX_CLASS_IDS.includes(force.cls)) {
     return { uid: 0, slot, rarity, ilvl, world, diff, plus: 0, stars: 0, affixes, set: `ex_${force.cls}`, cls: force.cls, locked: false, tradable: true };
   }
@@ -3761,6 +3763,11 @@ var Economy = class extends Phaser.Events.EventEmitter {
           const it = this.itemByUid(u);
           if (!it || gearSlotByKey(slot)?.type !== it.slot || used.has(u)) delete h.gear[slot];
           else used.add(u);
+          if (it && it.rarity >= 4 && !it.cls) {
+            it.cls = h.role;
+            it.set = `ex_${h.role}`;
+          }
+          if (it && it.cls && it.cls !== h.role) delete h.gear[slot];
         }
         h.energy = Math.min(h.energy, computeStats(h, 0, this.gearOf(h)).maxEnergy);
       });
@@ -3770,6 +3777,12 @@ var Economy = class extends Phaser.Events.EventEmitter {
       this.heroes = [];
       this.nextUid = 1;
       this.addStarterHeroes();
+    }
+    for (const it of this.items) {
+      if (it.rarity >= 4 && !it.cls) {
+        it.cls = EX_CLASS_IDS[Math.floor(Math.random() * EX_CLASS_IDS.length)];
+        it.set = `ex_${it.cls}`;
+      }
     }
     this.expeditions = this.expeditions.filter((e) => this.heroByUid(e.uid));
     this.expeditions.forEach((e) => {
