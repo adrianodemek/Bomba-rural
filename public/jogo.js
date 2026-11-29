@@ -8042,6 +8042,27 @@ var Modal = class extends Phaser.GameObjects.Container {
 function card(scene, x, y, w, h, border = COL.border, fill = COL.card) {
   return frame(scene, x, y, w, h, fill).setOrigin(0).setStrokeStyle(3, border);
 }
+var RAR_TINT = [12105928, 6279242, 4889328, 16291374, 15219290];
+var RAR_ALPHA = [0.28, 0.5, 0.55, 0.6, 0.65];
+function rarityBack(scene, x, y, size) {
+  if (!scene.textures.exists("rar_back")) {
+    const n = 128;
+    const cv = scene.textures.createCanvas("rar_back", n, n);
+    const g = cv.getContext();
+    const grad = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+    grad.addColorStop(0, "rgba(255,255,255,0.95)");
+    grad.addColorStop(0.55, "rgba(255,255,255,0.55)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, n, n);
+    cv.refresh();
+  }
+  return scene.add.image(x, y, "rar_back").setDisplaySize(size, size).setVisible(false);
+}
+function setRarityBack(img, rarity) {
+  if (rarity === null || rarity === void 0) return img.setVisible(false);
+  return img.setVisible(true).setTint(RAR_TINT[rarity] ?? 16777215).setAlpha(RAR_ALPHA[rarity] ?? 0.4);
+}
 
 // src/ui/MapPanel.js
 var W = BALANCE.screen.width;
@@ -8743,17 +8764,18 @@ var RitualPanel = class extends Panel {
       const x = x0 + i * (cw + 8);
       const y = BODY_Y + 34;
       const bg = card(s, x, y, cw, cw, COL.border, 1182238);
+      const back = rarityBack(s, x + cw / 2, y + cw / 2, cw - 8);
       const icon = s.add.image(x + cw / 2, y + cw / 2, "item_ring_0").setScale(5);
       const plus = txt(s, x + 8, y + 14, "", 17, TXT.main).setOrigin(0, 0.5).setStroke("#12081c", 4);
       bg.setInteractive({ useHandCursor: true });
-      const c = { bg, icon, plus, item: null };
+      const c = { bg, back, icon, plus, item: null };
       bg.on("pointerup", () => {
         if (c.item) {
           this.sel = c.item.uid;
           this.refresh();
         }
       });
-      v.add([bg, icon, plus]);
+      v.add([bg, back, icon, plus]);
       this.stripCells.push(c);
     }
     this.prevBtn = new Button(s, x0 - 30, BODY_Y + 34 + cw / 2, 46, cw, "<", () => this.turn(-1), { fontSize: 24, color: COL.card, border: COL.border });
@@ -8850,6 +8872,7 @@ var RitualPanel = class extends Panel {
       const it2 = page[i] || null;
       c.item = it2;
       c.icon.setVisible(!!it2);
+      setRarityBack(c.back, it2 ? it2.rarity : null);
       c.plus.setVisible(!!it2 && it2.plus > 0);
       const on = it2 && it2.uid === this.sel;
       c.bg.setStrokeStyle(on ? 5 : 3, on ? COL.gold : it2 && it2.rarity > 0 ? RARITY_COLORS[it2.rarity] : COL.border);
@@ -9089,6 +9112,7 @@ var InventoryPanel = class extends Panel {
       list.forEach((sl, i) => {
         const y = DOLL_Y + i * (SLOT + SLOT_GAP);
         const bg = card(s, x, y, SLOT, SLOT, COL.border, 1182238);
+        const back = rarityBack(s, x + SLOT / 2, y + SLOT / 2 - 4, SLOT - 10);
         const icon = s.add.image(x + SLOT / 2, y + SLOT / 2 - 4, `item_${sl.type}_empty`).setScale(5);
         const plus = txt(s, x + 6, y + 12, "", 15, TXT.main).setOrigin(0, 0.5).setStroke("#12081c", 4);
         const label = txt(s, x + SLOT / 2, y + SLOT - 9, sl.name, 12, TXT.dim).setOrigin(0.5);
@@ -9098,8 +9122,8 @@ var InventoryPanel = class extends Panel {
           const h = this.hero();
           if (h) onSlot(h, sl.key);
         });
-        this.add([bg, icon, plus, label]);
-        this.slotCells.push({ key: sl.key, type: sl.type, bg, icon, plus, label });
+        this.add([bg, back, icon, plus, label]);
+        this.slotCells.push({ key: sl.key, type: sl.type, bg, back, icon, plus, label });
       });
     });
     const cx = W3 / 2;
@@ -9136,6 +9160,7 @@ var InventoryPanel = class extends Panel {
       const x = gx + i % BAG_COLS * (CELL + 6);
       const y = BAG_Y + Math.floor(i / BAG_COLS) * (CELL + 6);
       const bg = card(s, x, y, CELL, CELL, COL.border, 1182238);
+      const back = rarityBack(s, x + CELL / 2, y + CELL / 2, CELL - 8);
       const icon = s.add.image(x + CELL / 2, y + CELL / 2, "item_ring_0").setScale(5);
       const plus = txt(s, x + 6, y + 12, "", 15, TXT.main).setOrigin(0, 0.5).setStroke("#12081c", 4);
       const owner = frame(s, x + CELL - 12, y + 12, 12, 12, 16777215).setStrokeStyle(2, 1182238);
@@ -9143,11 +9168,11 @@ var InventoryPanel = class extends Panel {
       const arrow = s.add.triangle(x + CELL - 14, y + CELL - 14, 0, 14, 7, 0, 14, 14, 8380538).setStrokeStyle(2, 1182238);
       const ex = s.add.rectangle(x + CELL / 2, y + CELL - 9, 11, 11, 16777215).setAngle(45).setStrokeStyle(2, 1182238);
       bg.setInteractive({ useHandCursor: true });
-      const cell = { bg, icon, plus, owner, lock, arrow, ex, item: null };
+      const cell = { bg, back, icon, plus, owner, lock, arrow, ex, item: null };
       bg.on("pointerup", () => {
         if (cell.item) onItem(cell.item, this.hero());
       });
-      this.add([bg, icon, plus, owner, lock, arrow, ex]);
+      this.add([bg, back, icon, plus, owner, lock, arrow, ex]);
       this.cells.push(cell);
     }
     const by = BAG_Y + BAG_ROWS * (CELL + 6) + 36;
@@ -9222,6 +9247,7 @@ var InventoryPanel = class extends Panel {
       this.slotCells.forEach((c) => {
         const it = economy.itemByUid(h.gear?.[c.key]);
         c.icon.setTexture(it ? itemIcon(it) : `item_${c.type}_empty`);
+        setRarityBack(c.back, it ? it.rarity : null);
         c.plus.setText(it && it.plus ? `+${it.plus}` : "");
         c.bg.setStrokeStyle(3, it && it.rarity > 0 ? RARITY_COLORS[it.rarity] : COL.border);
         c.label.setColor(it ? TXT.main : TXT.dim);
@@ -9237,6 +9263,7 @@ var InventoryPanel = class extends Panel {
       const it = list[i] || null;
       c.item = it;
       c.icon.setVisible(!!it);
+      setRarityBack(c.back, it ? it.rarity : null);
       c.plus.setVisible(!!it && it.plus > 0);
       const owner = it ? economy.equippedBy(it.uid) : null;
       c.owner.setVisible(!!owner);
@@ -13293,13 +13320,14 @@ var ItemPicker = class extends Modal {
     for (let i = 0; i < PER_PAGE6; i++) {
       const y = LIST_Y4 + i * ROW_H7;
       const bg = frame(s, 64, y - 46, W20 - 128, ROW_H7 - 10, COL.card).setOrigin(0).setStrokeStyle(3, COL.border);
+      const back = rarityBack(s, 112, y + 4, 92);
       const icon = s.add.image(112, y + 4, "item_ring_0").setScale(5);
       const name = txt(s, 160, y - 20, "", 22, TXT.main).setOrigin(0, 0.5);
       const stat = txt(s, 160, y + 8, "", 18, TXT.gold).setOrigin(0, 0.5);
       const extra = txt(s, 160, y + 32, "", 16, TXT.dim).setOrigin(0, 0.5);
       const btn = new Button(s, W20 - 140, y + 4, 140, 60, STR.equip, () => this.doEquip(row.item), { fontSize: 22 });
-      const row = { bg, icon, name, stat, extra, btn, item: null };
-      this.add([bg, icon, name, stat, extra, btn]);
+      const row = { bg, back, icon, name, stat, extra, btn, item: null };
+      this.add([bg, back, icon, name, stat, extra, btn]);
       this.rows.push(row);
     }
     this.prevBtn = new Button(s, 240, 1e3 + 75, 120, 56, "<", () => this.turn(-1), { fontSize: 26, color: COL.card, border: COL.border });
@@ -13343,6 +13371,7 @@ var ItemPicker = class extends Modal {
       const it = slice.shift() || null;
       r.item = it;
       [r.bg, r.icon, r.name, r.stat, r.extra, r.btn].forEach((o) => o.setVisible(!!it));
+      setRarityBack(r.back, it ? it.rarity : null);
       if (!it) return;
       r.bg.setStrokeStyle(3, it.rarity > 0 ? RARITY_COLORS[it.rarity] : COL.border);
       r.icon.setTexture(itemIcon(it));
@@ -13555,12 +13584,13 @@ var HeroDetail = class extends Modal {
       const x = gx + i % 5 * (cw + 8);
       const y = 524 + Math.floor(i / 5) * (ch + 8);
       const bg = frame(s, x, y, cw, ch, 1182238).setOrigin(0).setStrokeStyle(3, COL.border);
+      const back = rarityBack(s, x + cw / 2, y + 52, Math.min(cw, 96) - 6);
       const icon = s.add.image(x + cw / 2, y + 52, `item_${sl.type}_empty`).setScale(5);
       const label = txt(s, x + cw / 2, y + 108, sl.name, 16, TXT.dim).setOrigin(0.5);
       bg.setInteractive({ useHandCursor: true });
       bg.on("pointerup", () => this.picker.show(this.hero, sl.key));
-      this.add([bg, icon, label]);
-      return { slot: sl.key, type: sl.type, name: sl.name, bg, icon, label };
+      this.add([bg, back, icon, label]);
+      return { slot: sl.key, type: sl.type, name: sl.name, bg, back, icon, label };
     });
     this.gemPicker = new GemPicker(scene, () => this.refresh());
     this.socketCells = [0, 1, 2].map((i) => {
@@ -13687,6 +13717,7 @@ var HeroDetail = class extends Modal {
     this.slotCells.forEach((c) => {
       const it = economy.itemByUid(h.gear?.[c.slot]);
       c.icon.setTexture(it ? itemIcon(it) : `item_${c.type}_empty`);
+      setRarityBack(c.back, it ? it.rarity : null);
       c.label.setText(it ? it.plus ? `${c.name} +${it.plus}` : c.name : c.name).setColor(it ? TXT.main : TXT.dim);
       c.bg.setStrokeStyle(3, it && it.rarity > 0 ? RARITY_COLORS[it.rarity] : COL.border);
     });
