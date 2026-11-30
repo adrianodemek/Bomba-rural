@@ -6015,8 +6015,10 @@ var Bomber = class {
     const save = (this.stats.abil.efficient || 0) + this.aura.energySave;
     if (Math.random() >= save) this.hero.energy = Math.max(0, this.hero.energy - BALANCE.hero.energyPerBomb);
     this.scene.game.events.emit("hero-energy", this.uid);
-    if (this.sheet) this.sprite.play(this.anim("plant"));
-    else this.scene.tweens.add({ targets: this.sprite, scaleY: BALANCE.grid.spriteScale * 0.8, duration: 90, yoyo: true });
+    if (this.sheet) {
+      this.cancelStand();
+      this.sprite.setFlipX(false).play(this.anim("plant"));
+    } else this.scene.tweens.add({ targets: this.sprite, scaleY: BALANCE.grid.spriteScale * 0.8, duration: 90, yoyo: true });
     this.later(BALANCE.hero.plantMs * Phaser.Math.Clamp(2.2 / this.speed, 0.5, 1.2), () => this.flee());
   }
   // Vai para o tile seguro mais próximo (fora das cruzes das bombas).
@@ -6073,7 +6075,10 @@ var Bomber = class {
   fadeOut() {
     const t = this.token;
     this.face(0, 1);
-    if (this.sheet) this.sprite.play(this.anim("tired"), true);
+    if (this.sheet) {
+      this.cancelStand();
+      this.sprite.setFlipX(false).play(this.anim("tired"), true);
+    }
     this.scene.tweens.add({
       targets: this.body,
       y: this.body.y + 24,
@@ -6086,6 +6091,7 @@ var Bomber = class {
   }
   // ---------- Visual ----------
   face(dx, dy) {
+    const prevDir = this.dir;
     if (dx > 0) {
       this.dir = "side";
       this.sprite.setFlipX(false);
@@ -6099,14 +6105,78 @@ var Bomber = class {
       this.dir = "down";
       this.sprite.setFlipX(false);
     }
-    this.sprite.play(this.sheet ? this.anim(`walk_${this.dir}`) : `h${this.hero.palette}_walk_${this.dir}`, true);
+    this.standTimer?.remove(false);
+    this.standTimer = null;
+    const key = this.sheet ? this.anim(`walk_${this.dir}`) : `h${this.hero.palette}_walk_${this.dir}`;
+    const cur = this.sprite.anims.currentAnim;
+    if (cur?.key !== key) {
+      const walking = this.sprite.anims.isPlaying && cur?.key.includes("_walk_");
+      const at3 = walking ? this.sprite.anims.currentFrame?.index - 1 || 0 : prevDir === this.dir ? 0 : 1;
+      this.sprite.play({ key, startFrame: Math.max(0, at3) });
+    }
     const fps = this.sprite.anims.currentAnim?.frameRate || 9;
-    this.sprite.anims.timeScale = Phaser.Math.Clamp(this.speed * 4 / fps, 0.5, 2);
+    this.sprite.anims.timeScale = Phaser.Math.Clamp(this.speed * 4 / fps, 0.6, 2);
+    this.walkMotion(true);
   }
-  stand() {
+  // Ação com animação própria (plantar, cansar, comemorar): cancela a parada pendente e o balanço da caminhada.
+  cancelStand() {
+    this.standTimer?.remove(false);
+    this.standTimer = null;
+    this.walkMotion(false);
+    this.sprite.anims.timeScale = 1;
+  }
+  // Balanço do corpo ao andar (feito em código): sobe e desce a cada passo e inclina de leve para o lado
+  // em que anda — deixa a caminhada macia entre um desenho e outro.
+  walkMotion(on) {
+    if (!this.sheet) return;
+    const sp = this.sprite;
+    if (!on) {
+      if (!this.bobTween) return;
+      this.bobTween.remove();
+      this.bobTween = null;
+      this.scene.tweens.add({ targets: sp, y: HERO_OFFSET_Y, angle: 0, duration: 120, ease: "Sine.easeOut" });
+      return;
+    }
+    const lean = this.dir === "side" ? sp.flipX ? -2.5 : 2.5 : 0;
+    if (this.bobTween && this.bobLean === lean) return;
+    this.bobTween?.remove();
+    this.bobLean = lean;
+    const stepMs = 1e3 / this.speed / 2;
+    sp.y = HERO_OFFSET_Y;
+    this.scene.tweens.add({ targets: sp, angle: lean, duration: 140, ease: "Sine.easeOut" });
+    this.bobTween = this.scene.tweens.add({
+      targets: sp,
+      y: HERO_OFFSET_Y - 2.2,
+      duration: stepMs / 2,
+      yoyo: true,
+      repeat: -1,
+      ease: "Sine.easeInOut"
+    });
+  }
+  stand(now = false) {
     if (this.sheet) {
-      this.sprite.setFlipX(false).play(this.anim("idle"), true);
-      this.sprite.anims.timeScale = 1;
+      const t = this.token;
+      const doStand = () => {
+        this.standTimer = null;
+        if (t !== this.token && !now) return;
+        this.walkMotion(false);
+        if (this.dir === "down") {
+          this.sprite.setFlipX(false).play(this.anim("idle"), true);
+        } else {
+          this.sprite.stop();
+          this.sprite.setFrame(this.dir === "up" ? 5 : 9);
+          this.standTimer = this.scene.time.delayedCall(1600, () => {
+            this.standTimer = null;
+            if (this.sprite.anims.isPlaying) return;
+            this.dir = "down";
+            this.sprite.setFlipX(false).play(this.anim("idle"), true);
+          });
+        }
+        this.sprite.anims.timeScale = 1;
+      };
+      this.standTimer?.remove(false);
+      if (now) doStand();
+      else this.standTimer = this.scene.time.delayedCall(140, doStand);
       return;
     }
     this.sprite.stop();
@@ -6116,6 +6186,7 @@ var Bomber = class {
     this.dir = "down";
     this.sprite.setFlipX(false);
     if (this.sheet) {
+      this.cancelStand();
       this.sprite.play(this.anim("cheer"), true);
       return;
     }
@@ -6133,9 +6204,12 @@ var Bomber = class {
     this.token += 1;
     this.scene.tweens.killTweensOf(this.body);
     this.scene.tweens.killTweensOf(this.sprite);
+    this.standTimer?.remove(false);
+    this.standTimer = null;
+    this.bobTween = null;
     this.release();
     this.activeBombs = 0;
-    this.sprite.setY(HERO_OFFSET_Y).setScale(this.baseScale);
+    this.sprite.setY(HERO_OFFSET_Y).setScale(this.baseScale).setAngle(0);
   }
   // Coloca num tile (entrada em campo ou nova fase).
   placeAt(tx, ty) {
