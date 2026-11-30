@@ -2120,7 +2120,7 @@ var ICON_SIZES = { ui_bomb: 16, ui_heroes: 16, ui_chest: 16, icon_premium: 12 };
 
 // src/config/iconPainted.js
 var PAINTED_SHEET = "assets/icons/ui_pintados.png";
-var PAINTED_FRAMES = { "coin": [0, 0, 192, 192], "crystal": [194, 0, 192, 192], "key": [388, 0, 192, 192], "essence": [582, 0, 192, 192], "cage": [776, 0, 192, 192], "cage_open": [970, 0, 192, 192], "ui_bomb": [0, 194, 192, 192], "ui_heroes": [194, 194, 192, 192], "icon_bag": [388, 194, 192, 192], "icon_house": [582, 194, 192, 192], "icon_menu": [776, 194, 192, 192], "icon_map": [970, 194, 192, 192], "icon_trophy": [0, 388, 192, 192], "icon_ranking": [194, 388, 192, 192], "icon_clan": [388, 388, 192, 192], "icon_gear": [582, 388, 192, 192], "icon_skills": [776, 388, 192, 192], "icon_forge": [970, 388, 192, 192], "icon_market": [0, 582, 192, 192], "icon_premium": [194, 582, 192, 192], "ui_chest": [388, 582, 192, 192], "sealed": [582, 582, 192, 192], "icon_lock": [776, 582, 192, 192], "star": [970, 582, 192, 192], "ore_0": [0, 776, 192, 192], "ore_1": [194, 776, 192, 192], "ore_2": [388, 776, 192, 192], "ore_3": [582, 776, 192, 192], "ore_4": [776, 776, 192, 192], "gem_ruby": [970, 776, 192, 192], "gem_sapphire": [0, 970, 192, 192], "gem_quartz": [194, 970, 192, 192], "gem_emerald": [388, 970, 192, 192], "gem_tourmaline": [582, 970, 192, 192], "gem_topaz": [776, 970, 192, 192], "gem_onyx": [970, 970, 192, 192], "gem_aquamarine": [0, 1164, 192, 192], "gem_empty": [194, 1164, 192, 192], "gem_locked": [388, 1164, 192, 192], "star_empty": [582, 1164, 192, 192] };
+var PAINTED_FRAMES = { "coin": [0, 0, 192, 192], "crystal": [194, 0, 192, 192], "key": [388, 0, 192, 192], "essence": [582, 0, 192, 192], "cage": [776, 0, 192, 192], "cage_open": [970, 0, 192, 192], "ui_bomb": [0, 194, 192, 192], "ui_heroes": [194, 194, 192, 192], "icon_bag": [388, 194, 192, 192], "icon_house": [582, 194, 192, 192], "icon_menu": [776, 194, 192, 192], "icon_map": [970, 194, 192, 192], "icon_trophy": [0, 388, 192, 192], "icon_ranking": [194, 388, 192, 192], "icon_clan": [388, 388, 192, 192], "icon_gear": [582, 388, 192, 192], "icon_skills": [776, 388, 192, 192], "icon_forge": [970, 388, 192, 192], "icon_market": [0, 582, 192, 192], "icon_premium": [194, 582, 192, 192], "ui_chest": [388, 582, 192, 192], "sealed": [582, 582, 192, 192], "icon_lock": [776, 582, 192, 192], "star": [970, 582, 192, 192], "ore_0": [0, 776, 192, 192], "ore_1": [194, 776, 192, 192], "ore_2": [388, 776, 192, 192], "ore_3": [582, 776, 192, 192], "ore_4": [776, 776, 192, 192], "gem_ruby": [970, 776, 192, 192], "gem_sapphire": [0, 970, 192, 192], "gem_quartz": [194, 970, 192, 192], "gem_emerald": [388, 970, 192, 192], "gem_tourmaline": [582, 970, 192, 192], "gem_topaz": [776, 970, 192, 192], "gem_onyx": [970, 970, 192, 192], "gem_aquamarine": [0, 1164, 192, 192], "gem_empty": [194, 1164, 192, 192], "gem_locked": [388, 1164, 192, 192], "role_attacker": [582, 1164, 192, 192], "role_support": [776, 1164, 192, 192], "role_collector": [970, 1164, 192, 192], "role_specialist": [0, 1358, 192, 192], "star_empty": [194, 1358, 192, 192] };
 var PAINTED_SIZES = { "essence": 14, "icon_ranking": 16, "icon_clan": 16, "icon_menu": 18, "gem_locked": 8 };
 
 // src/config/exclusiveArt.js
@@ -13028,7 +13028,7 @@ var Dock = class {
       c.home = s.add.image(cx, y0 + footY - H * 0.3, "icon_house").setDisplaySize(big ? 62 : mid ? 46 : 38, big ? 62 : mid ? 46 : 38);
       c.parts = [c.shadow, c.portrait, c.home, c.lvBg, c.lv];
       if (big) {
-        c.role = s.add.image(x0 + 22, y0 + 20, "role_attacker").setScale(2.4);
+        c.role = s.add.image(x0 + 24, y0 + 22, "role_attacker").setScale(3.2);
         c.name = txt(s, cx, y0 + 140, "", 16, TXT.main, true).setOrigin(0.5);
         c.parts.push(c.role, c.name);
       }
@@ -13262,7 +13262,7 @@ var HeroesPanel = class extends Panel {
       const y = LIST_Y3 + i * ROW_H6;
       const bg = card(scene, 24, y, W18 - 48, ROW_H6 - 8);
       const portrait = scene.add.sprite(76, y + 46, "hero0_down_0").setScale(3);
-      const role = scene.add.image(104, y + 76, "role_attacker").setScale(2.5);
+      const role = scene.add.image(100, y + 72, "role_attacker").setScale(3.4);
       const name = txt(scene, 128, y + 22, "", 22, TXT.main, true).setOrigin(0, 0.5);
       const line = txt(scene, 128, y + 50, "", 17, TXT.dim).setOrigin(0, 0.5);
       const stars = new Stars(scene, 128, y + 76, 2);
