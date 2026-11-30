@@ -822,7 +822,10 @@ var grouped = new Set(Object.values(HD_GROUPS || {}).flat());
 var MANIFEST = new Map(HD_MANIFEST.map((m) => [m[0], m]));
 var loaded = /* @__PURE__ */ new Set();
 var hdEnabled = false;
-function loadHd(scene, firstGroup) {
+var heroGroup = (role, r) => `hero_${role}_${r}`;
+for (const role of HD_HEROES.roles) for (const r of HD_HEROES.sheets?.[role] || [0]) HD_GROUPS[heroGroup(role, r)] = [`hc_${role}_r${r}`];
+var portraitWait = /* @__PURE__ */ new Map();
+function loadHd(scene, firstGroup, ownedHeroes = []) {
   scene.hdOn = scene.sys.game.renderer.type === Phaser.WEBGL;
   hdEnabled = scene.hdOn;
   if (!scene.hdOn) return;
@@ -833,9 +836,27 @@ function loadHd(scene, firstGroup) {
     loadEntry(scene, m);
   }
   if (first.size) loaded.add(firstGroup);
-  for (const role of HD_HEROES.roles) {
-    for (const r of sheetsOf(role)) scene.load.image(baseKey(role, r), `assets/hd/${baseKey(role, r)}.png`);
+  const want = new Set(HD_HEROES.roles.map((role) => `${role}:0`));
+  for (const h of ownedHeroes) want.add(`${roleOf(h)}:${sheetRarity(roleOf(h), h.rarity || 0)}`);
+  for (const w of want) {
+    const [role, r] = w.split(":");
+    scene.load.image(baseKey(role, r), `assets/hd/${baseKey(role, r)}.png`);
+    loaded.add(heroGroup(role, r));
   }
+}
+function requestHero(scene, h) {
+  const role = roleOf(h), r = sheetRarity(role, h.rarity || 0);
+  const g = heroGroup(role, r);
+  if (groupLoaded(g)) return true;
+  ensureGroup(scene, g, () => {
+    const imgs = portraitWait.get(g) || [];
+    portraitWait.delete(g);
+    imgs.forEach(([img, hh]) => {
+      if (img.active && img.scene) setHeroPortrait(img, hh);
+    });
+    scene.game.events.emit("hero-art", role, r);
+  });
+  return false;
 }
 var ROLES = new Set(HD_HEROES.roles);
 var roleOf = (h) => ROLES.has(h.role) ? h.role : HD_HEROES.roles[0];
@@ -912,7 +933,9 @@ function setupPainted(scene, key) {
   return key;
 }
 function heroSheet(scene, h) {
-  return hdEnabled ? buildHero(scene, h) : null;
+  if (!hdEnabled) return null;
+  if (!requestHero(scene, h)) return null;
+  return buildHero(scene, h);
 }
 function setHeroPortrait(img, h) {
   const key = heroSheet(img.scene, h);
@@ -940,6 +963,10 @@ function setHeroPortrait(img, h) {
       img.portraitOrigin = null;
     }
     img.setTexture(`hero${h.palette}_down_0`).setOrigin(0.5);
+    if (hdEnabled) {
+      const role = roleOf(h), g = heroGroup(role, sheetRarity(role, h.rarity || 0));
+      if (!groupLoaded(g)) portraitWait.set(g, [...(portraitWait.get(g) || []).filter(([i]) => i !== img), [img, h]]);
+    }
   }
   return img;
 }
@@ -1049,7 +1076,7 @@ function pump(scene) {
 function releaseGroups(scene, keep) {
   if (!hdEnabled) return;
   for (const g of [...loaded]) {
-    if (keep.has(g) || g.startsWith("trails_") || !HD_GROUPS?.[g]) continue;
+    if (keep.has(g) || g.startsWith("trails_") || g.startsWith("hero_") || !HD_GROUPS?.[g]) continue;
     const keys = new Set(HD_GROUPS[g].filter((k) => !custom.has(k)));
     for (const a of HD_ANIMS) {
       if (scene.anims.exists(a.key) && a.frames.some((f) => keys.has(frameKey(f)))) scene.anims.remove(a.key);
@@ -2226,25 +2253,48 @@ var ALL_SET_IDS = Object.keys(SETS);
 // src/art/icons.js
 var SHEET = "icon_sheet";
 var PAINTED2 = "icon_sheet_painted";
-function loadIcons(scene) {
+var EX_READY = /* @__PURE__ */ new Set();
+var exPending = /* @__PURE__ */ new Set();
+var iconScene = null;
+var itemSize = 16;
+function loadIcons(scene, owned = []) {
   if (scene.sys.game.renderer.type !== Phaser.WEBGL) return;
   scene.load.image(SHEET, ICON_SHEET);
   scene.load.image(PAINTED2, PAINTED_SHEET);
-  for (const k of EX_ART) scene.load.image(`ex_sheet_${k}`, `assets/icons/ex_${k}.png`);
+  const want = new Set(EX_ART.filter((k) => k.startsWith("common_")));
+  for (const it of owned) want.add(`${it.cls || "common"}_${it.rarity}`);
+  for (const k of EX_ART) if (want.has(k)) scene.load.image(`ex_sheet_${k}`, `assets/icons/ex_${k}.png`);
+}
+function setIconScene(scene) {
+  iconScene = scene;
+}
+function requestItemArt(k) {
+  if (EX_READY.has(k) || exPending.has(k) || !EX_ART.includes(k) || !iconScene?.sys.isActive()) return;
+  exPending.add(k);
+  const s = iconScene;
+  const key = `ex_sheet_${k}`;
+  s.load.image(key, `assets/icons/ex_${k}.png`);
+  s.load.once(`filecomplete-image-${key}`, () => {
+    exPending.delete(k);
+    cutEx(s, k);
+    s.game.events.emit("item-art", k);
+  });
+  s.load.start();
+}
+function cutEx(scene, k) {
+  const [cls, r] = k.split("_");
+  const frames = {};
+  SLOT_IDS.forEach((slot, i) => {
+    frames[`ex_${cls}_${slot}_${r}`] = [i % 3 * (EX_CELL + 2), Math.floor(i / 3) * (EX_CELL + 2), EX_CELL, EX_CELL];
+  });
+  cutSheet(scene, `ex_sheet_${k}`, frames, Object.fromEntries(Object.keys(frames).map((key) => [key, itemSize])));
+  if (scene.textures.exists(`ex_${cls}_weapon_${r}`)) EX_READY.add(k);
 }
 function setupIcons(scene) {
   cutSheet(scene, SHEET, ICON_FRAMES, ICON_SIZES);
   cutSheet(scene, PAINTED2, PAINTED_FRAMES, { ...ICON_SIZES, ...PAINTED_SIZES });
-  const itemSize = scene.textures.exists("item_weapon_0") ? scene.textures.get("item_weapon_0").get().width : 16;
-  for (const k of EX_ART) {
-    const [cls, r] = k.split("_");
-    const frames = {};
-    SLOT_IDS.forEach((slot, i) => {
-      frames[`ex_${cls}_${slot}_${r}`] = [i % 3 * (EX_CELL + 2), Math.floor(i / 3) * (EX_CELL + 2), EX_CELL, EX_CELL];
-    });
-    const sizes = Object.fromEntries(Object.keys(frames).map((key) => [key, itemSize]));
-    cutSheet(scene, `ex_sheet_${k}`, frames, sizes);
-  }
+  itemSize = scene.textures.exists("item_weapon_0") ? scene.textures.get("item_weapon_0").get().width : 16;
+  for (const k of EX_ART) if (scene.textures.exists(`ex_sheet_${k}`)) cutEx(scene, k);
   if (EX_ART.includes("common_0")) {
     for (const slot of SLOT_IDS) {
       const key = `item_${slot}_empty`;
@@ -3843,11 +3893,25 @@ var PreloadScene = class extends Phaser.Scene {
     super("Preload");
   }
   preload() {
+    const W28 = this.scale.width, H = this.scale.height;
+    const bw = Math.round(W28 * 0.6), bh = Math.round(H * 0.012);
+    const x = (W28 - bw) / 2, y = Math.round(H * 0.55);
+    const title = this.add.text(W28 / 2, y - bh * 4, "Bomba Rural", { fontFamily: '"Imperial Title", Georgia, serif', fontSize: `${Math.round(W28 * 0.075)}px`, color: "#ffd86a" }).setOrigin(0.5).setStroke("#3a1a04", Math.round(W28 * 0.01));
+    const back = this.add.rectangle(x, y, bw, bh, 1182238).setOrigin(0, 0.5).setStrokeStyle(Math.max(2, bh * 0.2), 8016920);
+    const fill = this.add.rectangle(x + 2, y, 0, bh - 4, 15775792).setOrigin(0, 0.5);
+    this.load.on("progress", (v) => {
+      fill.width = Math.max(0, (bw - 4) * v);
+    });
+    this.load.once("complete", () => {
+      title.destroy();
+      back.destroy();
+      fill.destroy();
+    });
     for (const a of ASSET_MANIFEST) {
       if (a.file) this.load.image(a.key, `assets/${a.file}`);
     }
-    loadHd(this, economy.arenaScene);
-    loadIcons(this);
+    loadHd(this, economy.arenaScene, economy.heroes);
+    loadIcons(this, economy.items);
     this.load.on("loaderror", (file) => console.warn("Arte n\xE3o encontrada, usando a gerada:", file.key));
   }
   create() {
@@ -6508,6 +6572,15 @@ var BattleScene = class extends Phaser.Scene {
     this.buildStage();
     this.scene.launch("UI");
     this.time.delayedCall(2500, () => prefetchGroups(this, this.prefetchOrder()));
+    setIconScene(this);
+    const onHeroArt = () => {
+      for (const b of [...this.field.values()]) if (!b.sheet) {
+        this.removeBomber(b, false);
+      }
+      this.queueSync();
+    };
+    this.game.events.on("hero-art", onHeroArt);
+    this.events.once("shutdown", () => this.game.events.off("hero-art", onHeroArt));
     this.time.addEvent({ delay: 250, loop: true, callback: () => this.updateAuraGlow() });
     this.input.on("pointerdown", (p) => this.tapField(p));
     this.time.addEvent({
@@ -8883,8 +8956,11 @@ function setBonusLines(setId) {
   return [STR.setBonus(2, bonusText(s.bonus2)), STR.setBonus(4, bonusText(s.bonus4))];
 }
 function itemIcon(item) {
-  if (item.cls && EX_ART.includes(`${item.cls}_${item.rarity}`)) return `ex_${item.cls}_${item.slot}_${item.rarity}`;
-  if (!item.cls && EX_ART.includes(`common_${item.rarity}`)) return `ex_common_${item.slot}_${item.rarity}`;
+  const k = `${item.cls || "common"}_${item.rarity}`;
+  if (EX_ART.includes(k)) {
+    if (EX_READY.has(k)) return `ex_${item.cls || "common"}_${item.slot}_${item.rarity}`;
+    requestItemArt(k);
+  }
   return `item_${item.slot}_${item.rarity}`;
 }
 
@@ -15217,6 +15293,8 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
       emitter.on(name, fn, this);
       this.events.once("shutdown", () => emitter.off(name, fn, this));
     };
+    on(ge, "item-art", () => this.refreshAll());
+    on(ge, "hero-art", () => this.refreshAll());
     on(economy, "gold", this.onGold);
     on(economy, "currency", this.onCurrency);
     on(economy, "upgrade", this.refreshAll);
@@ -16678,7 +16756,7 @@ async function waitForFonts() {
         document.fonts.load('bold 20px "Imperial Sans"'),
         document.fonts.load('normal 20px "Imperial Title"')
       ]),
-      new Promise((resolve) => setTimeout(resolve, 2500))
+      new Promise((resolve) => setTimeout(resolve, 1200))
     ]);
   } catch (e) {
   }
@@ -16701,8 +16779,10 @@ async function accountStep() {
   const guestKey = BASE_KEY;
   const userKey = `${guestKey}:${user2.id}`;
   try {
-    await Cloud.ensureProfile();
-    const cloud = await Cloud.loadSave();
+    const [, cloud] = await Promise.race([
+      Promise.all([Cloud.ensureProfile(), Cloud.loadSave()]),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("lento")), 4e3))
+    ]);
     const localRaw = localStorage.getItem(userKey);
     const localAt = localRaw ? JSON.parse(localRaw).savedAt || 0 : 0;
     if (cloud?.data && (cloud.client_saved_at || 0) > localAt) {
@@ -16715,7 +16795,7 @@ async function accountStep() {
   }
   BALANCE.save.key = userKey;
 }
-waitForFonts().then(accountStep).then(() => ensureDownloaded().catch(() => {
+Promise.all([waitForFonts(), accountStep()]).then(() => ensureDownloaded().catch(() => {
 })).then(() => {
   document.getElementById("loading")?.remove();
   if (SaveSystem.load(economy) && SaveSystem.lastSavedAt) {
