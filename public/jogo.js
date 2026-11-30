@@ -14922,6 +14922,25 @@ var KW = 1.15;
 var KEY4 = (n) => `bag_${n}`;
 var STROKE = "#1a0830";
 var hexText = (c) => `#${c.toString(16).padStart(6, "0")}`;
+function bagTodo() {
+  const ore = WORLDS.map(() => false);
+  if (tabUnlocked("forge")) {
+    for (const h of economy.heroes) {
+      for (const it of economy.gearOf(h)) {
+        if (it.plus < BALANCE.forge.breakFrom && !ore[it.world] && canAffordForge(it)) ore[it.world] = true;
+      }
+    }
+  }
+  const t = {
+    ore,
+    gems: tabUnlocked("forge") && gemStacks().some((g) => canMerge(g.key)),
+    keys: canOpenChest(),
+    essence: economy.heroes.some((h) => canAwaken(h)),
+    sealed: tabUnlocked("inventory") && economy.sealed.length > 0
+  };
+  t.any = ore.some(Boolean) || t.gems || t.keys || t.essence || t.sealed;
+  return t;
+}
 function nine2(s, key, x, y, w, h, l, r, t, b, k) {
   return s.add.nineslice(x, y, key, null, w / k, h / k, l, r, t, b).setOrigin(0).setScale(k);
 }
@@ -14983,8 +15002,9 @@ var ResourcesModal = class extends Modal {
       const count = txt(s, IX2 + IW2 - 120, y + RH / 2, "0", 25, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE, 4);
       const use = this.useTag(s, IX2 + IW2 - 66, y + RH / 2, STR.bagUse.ore);
       this.tap(bg, () => this.go("ore"));
-      v.add([bg, glow, icon, name, where, count, ...use]);
-      return { count, glow };
+      const dot = this.dot(s, IX2 + 56, y + 12);
+      v.add([bg, glow, icon, name, where, count, ...use, dot]);
+      return { count, glow, dot };
     });
     const dy = TOP2 + 168 + N2 * (RH + 6) + 18;
     v.add(s.add.image(W27 / 2, dy + 4, KEY4("divider")).setDisplaySize(IW2 - 140, (IW2 - 140) * 95 / 402));
@@ -14995,6 +15015,7 @@ var ResourcesModal = class extends Modal {
       ["gem_ruby", 3.4, STR.bagGems, "gems"]
     ];
     const BW = (IW2 - 12) / 2, BH = 56, kb = BH / 120;
+    this.otherDots = {};
     this.otherTexts = others.map(([icon, sc, label, kind], i) => {
       const x = IX2 + i % 2 * (BW + 12), y = dy + 40 + Math.floor(i / 2) * (BH + 8);
       const bg = nine2(s, KEY4("box"), x, y, BW, BH, 125, 40, 0, 0, kb);
@@ -15003,7 +15024,9 @@ var ResourcesModal = class extends Modal {
       const val = txt(s, x + BW - 40, y + BH / 2, "0", 21, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE, 4);
       const arrow = txt(s, x + BW - 22, y + BH / 2 - 1, "\u203A", 28, TXT.gold, true).setOrigin(0.5).setStroke(STROKE, 4);
       this.tap(bg, () => this.go(kind));
-      v.add([bg, img, lab, val, arrow]);
+      const dot = this.dot(s, x + 52, y + 12);
+      v.add([bg, img, lab, val, arrow, dot]);
+      this.otherDots[kind] = dot;
       return val;
     });
     this.tradeBtn = new Button(s, W27 / 2 - 112, BOTTOM - 86, 300, 70, STR.bagTrade, () => this.show("trade", true), { fontSize: 22 });
@@ -15013,6 +15036,9 @@ var ResourcesModal = class extends Modal {
       border: COL.border
     });
     v.add([this.tradeBtn, this.closeBtn]);
+  }
+  dot(s, x, y) {
+    return s.add.circle(x, y, 9, 14702139).setStrokeStyle(2, 1182238).setVisible(false);
   }
   // Etiqueta "Forja ›" na ponta da linha: mostra para onde o toque leva.
   useTag(s, x, y, label) {
@@ -15165,10 +15191,13 @@ var ResourcesModal = class extends Modal {
     const T2 = BALANCE.mineralTrade;
     this.sub.setText(trade ? STR.tradeSub(T2.give, T2.get) : STR.bagSub);
     if (!trade) {
+      const todo = bagTodo();
       this.oreRows.forEach((r, i) => {
         r.count.setText(fmt(economy.minerals[i]));
         r.glow.setVisible(i === economy.world);
+        r.dot.setVisible(todo.ore[i]);
       });
+      for (const [k, d] of Object.entries(this.otherDots)) d.setVisible(!!todo[k]);
       const gems = Object.values(economy.gems).reduce((a, n) => a + n, 0);
       [economy.keys, economy.essence, economy.sealed.length, gems].forEach((n, i) => this.otherTexts[i].setText(fmt(n)));
       return;
@@ -15758,6 +15787,7 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
     this.oreIcon = icon(HUD2.ore[0], "ore_0", ICON.ore);
     this.oreText = txt(this, HUD2.ore[0] + 24, cy, "", 24, TXT.main, true).setOrigin(0, 0.5);
     this.bagIcon = icon(HUD2.bag[0], "bag_icon", ICON.bag);
+    this.bagDot = this.add.circle(CHIPS.bag[0] + CHIPS.bag[1] - 6, cy - CHIP_H / 2 + 8, 9, 14702139).setStrokeStyle(2, 1182238).setVisible(false);
     const openBag = () => {
       Sfx.play("click");
       this.resourcesModal.show("bag");
@@ -16220,6 +16250,9 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
     };
     for (const k of Object.keys(has)) if (!tabUnlocked(k)) has[k] = false;
     this.badgeState = has;
+    const bag = bagTodo();
+    this.bagDot?.setVisible(bag.any);
+    if (this.resourcesModal?.isOpen) this.resourcesModal.refresh();
     for (const n of NAV) this.tabViews[n.id]?.dot.setVisible(n.kids.some((k) => has[k]));
     this.refreshSubTabs();
     this.updateRail();
