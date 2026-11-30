@@ -9354,6 +9354,9 @@ function gemEffect(key) {
   return g ? attrText(GEMS[g.type].attr, gemValue(g.type, g.lvl)) : "";
 }
 
+// src/config/ritualArt.js
+var RITUAL_ART = { "forja": { "bg": "assets/ui/ritual/forja.jpg", "res": 2, "stage": [0.5, 0.38], "slot": 170, "npc": [0.85, 0.92], "accent": 14711354, "dark": 1707530, "npcSheet": { "file": "assets/ui/ritual/forja_npc.png", "fw": 394, "fh": 553, "frames": 8, "res": 2 } } };
+
 // src/ui/RitualPanel.js
 var W2 = BALANCE.screen.width;
 var TOP = 84;
@@ -9377,8 +9380,8 @@ function fadeKey(scene) {
   cv.height = 160;
   const g = cv.getContext("2d");
   const grd = g.createLinearGradient(0, 0, 0, 160);
-  grd.addColorStop(0, "rgba(30,15,50,0)");
-  grd.addColorStop(1, "rgba(30,15,50,1)");
+  grd.addColorStop(0, "rgba(255,255,255,0)");
+  grd.addColorStop(1, "rgba(255,255,255,1)");
   g.fillStyle = grd;
   g.fillRect(0, 0, 4, 160);
   scene.textures.addCanvas(key, cv);
@@ -9393,9 +9396,16 @@ var RitualPanel = class extends Panel {
     this.onCombined = onCombined;
     this.busy = false;
     const s = scene;
+    this.tintBg = s.add.rectangle(0, TOP, W2, this.h - TOP, 1969970).setOrigin(0);
+    this.add(this.tintBg);
     this.room = new RoomView(s, 0, TOP);
     this.add(this.room);
-    this.add(s.add.image(W2 / 2, TOP + ROOM_H - 160, fadeKey(s)).setOrigin(0.5, 0).setDisplaySize(W2 + 4, 162));
+    this.paintBg = s.add.image(0, TOP, "__WHITE").setOrigin(0).setVisible(false);
+    this.npc = s.add.sprite(0, 0, "__WHITE").setOrigin(0.5, 1).setVisible(false);
+    this.add([this.paintBg, this.npc]);
+    this.fade = s.add.image(W2 / 2, TOP + ROOM_H - 160, fadeKey(s)).setOrigin(0.5, 0).setDisplaySize(W2 + 4, 162).setTint(1969970);
+    this.add(this.fade);
+    this.cards = { forja: [], gemas: [], camara: [] };
     this.roomName = txt(s, 22, TOP + 26, "", 20, TXT.gold, true).setOrigin(0, 0.5).setStroke(STROKE2, 6);
     this.add(this.roomName);
     this.roomBtns = ["forja", "gemas", "camara"].map((id, i) => {
@@ -9473,9 +9483,93 @@ var RitualPanel = class extends Panel {
     };
     return sl;
   }
-  // Cartão escuro com borda dourada.
+  // Cartão escuro com borda na cor da sala.
   box(s, v, y, h) {
-    v.add(card(s, 24, y, W2 - 48, h, COL.gold, 1182238));
+    const c = card(s, 24, y, W2 - 48, h, COL.gold, 1182238);
+    v.add(c);
+    const room = Object.keys(this.views).find((k) => this.views[k] === v);
+    if (room) this.cards[room].push(c);
+  }
+  // ---------- sala pintada ----------
+  roomArt(view = this.view) {
+    return RITUAL_ART?.[view] || null;
+  }
+  ensureRoomArt(view, cb) {
+    const art = this.roomArt(view);
+    const s = this.scene;
+    if (!art) {
+      cb(false);
+      return;
+    }
+    const bgKey = `ritual_${view}`, npcKey = `ritual_${view}_npc`;
+    const need = [];
+    if (!s.textures.exists(bgKey)) need.push(() => s.load.image(bgKey, art.bg));
+    if (art.npcSheet && !s.textures.exists(npcKey)) need.push(() => s.load.spritesheet(npcKey, art.npcSheet.file, { frameWidth: art.npcSheet.fw, frameHeight: art.npcSheet.fh }));
+    const done = () => {
+      [bgKey, npcKey].forEach((k) => s.textures.exists(k) && s.textures.get(k).setFilter(Phaser.Textures.FilterMode.LINEAR));
+      if (art.npcSheet && s.textures.exists(npcKey) && !s.anims.exists(`${npcKey}_idle`)) {
+        s.anims.create({ key: `${npcKey}_idle`, frames: s.anims.generateFrameNumbers(npcKey, { start: 0, end: 3 }), frameRate: 4, repeat: -1, yoyo: true });
+        s.anims.create({ key: `${npcKey}_cheer`, frames: s.anims.generateFrameNumbers(npcKey, { start: 4, end: 7 }), frameRate: 8, repeat: 1 });
+      }
+      cb(s.textures.exists(bgKey));
+    };
+    if (!need.length) {
+      done();
+      return;
+    }
+    need.forEach((f) => f());
+    s.load.once("complete", done);
+    s.load.start();
+  }
+  // Mostra a sala pintada (se existe) ou a antiga; aplica as cores e a posição da bancada.
+  applyRoom() {
+    const view = this.view;
+    const art = this.roomArt(view);
+    const accent = art?.accent ?? COL.gold;
+    const dark = art?.dark ?? 1969970;
+    this.tintBg.setFillStyle(dark);
+    this.fade.setTint(dark);
+    const lift = (c, k) => (Math.min(255, (c >> 16 & 255) * k) << 16 | Math.min(255, (c >> 8 & 255) * k) << 8 | Math.min(255, (c & 255) * k)) >>> 0;
+    const cardFill = art ? lift(dark, 1.7) : 1182238;
+    this.cards[view].forEach((c) => c.setStrokeStyle(3, accent).setFillStyle(cardFill));
+    const btnFill = art ? lift(dark, 2.6) : COL.card;
+    [this.fBagBtn, this.gBagBtn, this.aClearBtn, this.fInfo].forEach((b) => b?.setColors(btnFill, art ? accent : COL.border));
+    this.sparks.setParticleTint?.(accent);
+    const painted = !!art && this.scene.textures.exists(`ritual_${view}`);
+    this.room.setVisible(!painted);
+    this.paintBg.setVisible(painted);
+    this.npc.setVisible(false);
+    if (painted) {
+      this.paintBg.setTexture(`ritual_${view}`).setDisplaySize(W2, ROOM_H);
+      const npcKey = `ritual_${view}_npc`;
+      if (art.npcSheet && this.scene.textures.exists(npcKey)) {
+        this.npc.setTexture(npcKey, 0).setScale(1 / art.npcSheet.res).setPosition(art.npc[0] * W2, TOP + art.npc[1] * ROOM_H).setVisible(true);
+        this.npc.play(`${npcKey}_idle`, true);
+      }
+    } else if (this.room.setRoom(view)) {
+      const k = ROOM_H / 360;
+      this.room.setScale(k).setX((W2 - 672 * k) / 2);
+    }
+    if (view === "forja") {
+      const sx = painted ? art.stage[0] * W2 : W2 / 2;
+      const sy = painted ? TOP + art.stage[1] * ROOM_H : 370;
+      const k = painted && art.slot ? art.slot / 200 : 1;
+      this.fSlot.c.setPosition(sx, sy).setScale(k);
+      this.fSlot.base = k;
+      this.fSlot.bg.setFillStyle(1182238, painted ? 0.55 : 1);
+      const ny = painted ? TOP + ROOM_H - 30 : 506;
+      this.fName.setY(ny);
+      this.fHint.setY(ny);
+    }
+  }
+  // Personagem comemora (sala pintada) ou o pulinho da sala antiga.
+  cheer() {
+    const view = this.view;
+    const key = `ritual_${view}_npc`;
+    if (this.npc.visible && this.scene.anims.exists(`${key}_cheer`)) {
+      this.npc.play(`${key}_cheer`);
+      this.npc.once("animationcomplete", () => this.npc.play(`${key}_idle`, true));
+    } else this.room.cheer();
   }
   // Custo com o que você tem: ícone + "1,2K" / "12 / 340 Pirita" (vermelho se falta).
   costChip(s, v, x, y) {
@@ -9509,8 +9603,9 @@ var RitualPanel = class extends Panel {
     }
   }
   pop(sl) {
-    sl.c.setScale(1);
-    this.scene.tweens.add({ targets: sl.c, scale: 1.12, duration: 110, yoyo: true });
+    const b = sl.base || 1;
+    sl.c.setScale(b);
+    this.scene.tweens.add({ targets: sl.c, scale: b * 1.12, duration: 110, yoyo: true });
   }
   itemEntry(it, ok, why, chosen = false) {
     const owner = economy.equippedBy(it.uid);
@@ -9623,11 +9718,12 @@ var RitualPanel = class extends Panel {
     const s = this.scene;
     const cam = s.cameras.main;
     const sl = this.fSlot;
+    const sx0 = sl.c.x;
     [0, 1, 2].forEach((k) => s.time.delayedCall(k * 300, () => {
       Sfx.play("boom");
       this.sparks.explode(12 + k * 8, sl.x, sl.y + 40);
       cam.shake(90, 4e-3 + k * 2e-3);
-      s.tweens.add({ targets: sl.c, scaleX: 1.1, scaleY: 0.9, duration: 70, yoyo: true });
+      s.tweens.add({ targets: sl.c, scaleX: (sl.base || 1) * 1.1, scaleY: (sl.base || 1) * 0.9, duration: 70, yoyo: true });
     }));
     s.time.delayedCall(950, () => {
       const r = forge(it);
@@ -9635,11 +9731,11 @@ var RitualPanel = class extends Panel {
         Sfx.play("reward");
         this.sparks.explode(50, sl.x, sl.y);
         this.showStamp(STR.forgeStampOk(it.plus), "#ffe27a", true, 250);
-        this.room.cheer();
+        this.cheer();
       } else if (r === "fail") {
         Sfx.play("fail");
         this.showStamp(STR.forgeStampFail, "#d8d0e8", false, 250);
-        s.tweens.add({ targets: sl.c, x: sl.x + 10, duration: 50, yoyo: true, repeat: 3, onComplete: () => sl.c.setX(W2 / 2) });
+        s.tweens.add({ targets: sl.c, x: sl.x + 10, duration: 50, yoyo: true, repeat: 3, onComplete: () => sl.c.setX(sx0) });
       } else if (r === "broke") {
         Sfx.play("fail");
         cam.shake(300, 0.012);
@@ -9799,7 +9895,7 @@ var RitualPanel = class extends Panel {
         s.tweens.add({ targets: flash, scale: 2.4, alpha: 0, duration: 380, onComplete: () => flash.destroy() });
         this.pop(out);
         this.showStamp(n > 1 ? STR.gemStampMany(n) : STR.gemStamp(g.lvl + 1), "#ffe27a", true, 330);
-        this.room.cheer();
+        this.cheer();
         if (gemCount(key) < 3 && gemCount(gemKey(g.type, g.lvl + 1)) > 0) this.gemSel = gemKey(g.type, g.lvl + 1);
         this.onGemMerged?.();
       }
@@ -10025,7 +10121,7 @@ var RitualPanel = class extends Panel {
         if (r.item) this.aOut.set(itemIcon(r.item), r.item.rarity);
         this.pop(this.aOut);
         this.showStamp(STR.altarStamp(RARITY_NAMES[rarity + 1]), RARITY_TEXT[rarity + 1], true, 170);
-        this.room.cheer();
+        this.cheer();
       } else Sfx.play("fail");
       this.chosen = [];
       s.time.delayedCall(800, () => {
@@ -10086,9 +10182,13 @@ var RitualPanel = class extends Panel {
       const on = b.viewId === this.view;
       b.setColors(on ? COL.active : COL.card, on ? COL.activeBorder : COL.border);
     });
-    if (this.room.setRoom(this.view)) {
-      const k = ROOM_H / 360;
-      this.room.setScale(k).setX((W2 - 672 * k) / 2);
+    this.applyRoom();
+    if (this.roomArt() && !this.scene.textures.exists(`ritual_${this.view}`) && !this.loadingArt) {
+      this.loadingArt = true;
+      this.ensureRoomArt(this.view, () => {
+        this.loadingArt = false;
+        this.applyRoom();
+      });
     }
     this.roomName.setText(STR.ritualRoomNames[this.view]);
     if (this.view === "forja") this.refreshForge();
