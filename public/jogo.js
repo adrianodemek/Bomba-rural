@@ -5054,7 +5054,7 @@ var STR = {
   equipOn: (name) => `Equipar em ${name}`,
   equippedNow: (name) => `${name} equipou o item`,
   // Mercado
-  bagTitle: "BOLSA",
+  bagTitle: "BAG",
   bagSub: "Min\xE9rio forja itens (do mundo onde ca\xEDram) e funde gemas. Toque num recurso para ir aonde ele \xE9 usado.",
   bagOres: "Min\xE9rios",
   bagOreWhere: (n, name) => `Mundo ${n} \xB7 ${name}`,
@@ -14978,12 +14978,13 @@ function tradeMineral(from, to, lots) {
 // src/ui/ResourcesModal.js
 var W27 = BALANCE.screen.width;
 var N2 = WORLDS.length;
-var TOP2 = 236;
-var BOTTOM = 1066;
-var WX = 26;
-var WW2 = W27 - 52;
+var TOP2 = 160;
+var BOTTOM = 1150;
+var WX = 12;
+var WW2 = W27 - 24;
 var IX2 = 74;
 var IW2 = W27 - 148;
+var BTN_Y = BOTTOM - 116;
 var ART5 = ["window", "gem_side", "title", "row", "box", "divider", "chip", "chip_sel", "preview", "arrow"];
 var KW = 1.15;
 var KEY4 = (n) => `bag_${n}`;
@@ -15048,7 +15049,7 @@ var ResourcesModal = class extends Modal {
     const gr = s.add.image(WX + WW2 + 2, mid, KEY4("gem_side")).setOrigin(1, 0.5).setScale(KW).setFlipX(true);
     const rib = s.add.image(W27 / 2, TOP2 + 6, KEY4("title")).setScale(0.74);
     this.title = s.add.text(W27 / 2, TOP2 + 6 + 5, "", { fontFamily: TITLE_FONT, fontSize: fs(32), color: "#fff3c4" }).setOrigin(0.5).setStroke("#2a0c40", 7);
-    this.sub = txt(s, W27 / 2, TOP2 + 120, "", 16, "#e8dcff").setOrigin(0.5).setAlign("center").setWordWrapWidth(IW2 - 10).setStroke(STROKE, 3);
+    this.sub = txt(s, W27 / 2, TOP2 + 122, "", 16, "#e8dcff").setOrigin(0.5).setAlign("center").setWordWrapWidth(IW2 - 10).setStroke(STROKE, 3);
     this.add([win, gl, gr, rib, this.title, this.sub]);
     this.buildBag(s);
     this.buildTrade(s);
@@ -15057,47 +15058,47 @@ var ResourcesModal = class extends Modal {
   buildBag(s) {
     const v = this.bag = s.add.container(0, 0);
     this.add(v);
-    const RH = 64, k = RH / 123;
+    const RH = 84, k = RH / 123;
     this.oreRows = WORLDS.map((wd, i) => {
-      const y = TOP2 + 158 + i * (RH + 6);
+      const y = TOP2 + 166 + i * (RH + 8);
       const bg = nine2(s, KEY4("row"), IX2, y, IW2, RH, 135, 45, 0, 0, k);
-      const glow = s.add.circle(IX2 + 35, y + RH / 2, 25, 16765024, 0.25);
-      const icon = s.add.image(IX2 + 35, y + RH / 2, `ore_${i}`).setDisplaySize(40, 40);
-      const name = txt(s, IX2 + 78, y + RH / 2 - 13, wd.mineral.name, 20, hexText(wd.mineral.light), true).setOrigin(0, 0.5).setStroke(STROKE, 4);
-      const where = txt(s, IX2 + 78, y + RH / 2 + 10, STR.bagOreWhere(i + 1, wd.name), 11, "#cdb8ec").setOrigin(0, 0.5);
-      fit(where, 300);
-      const count = txt(s, IX2 + IW2 - 120, y + RH / 2, "0", 25, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE, 4);
-      const use = this.useTag(s, IX2 + IW2 - 66, y + RH / 2, STR.bagUse.ore);
+      const glow = s.add.circle(IX2 + 45, y + RH / 2, 30, 16765024, 0.25);
+      const icon = s.add.image(IX2 + 45, y + RH / 2, `ore_${i}`).setDisplaySize(46, 46);
+      const name = txt(s, IX2 + 100, y + RH / 2 - 11, wd.mineral.name, 19, hexText(wd.mineral.light), true).setOrigin(0, 0.5).setStroke(STROKE, 4);
+      const where = txt(s, IX2 + 100, y + RH / 2 + 13, STR.bagOreWhere(i + 1, wd.name), 11, "#cdb8ec").setOrigin(0, 0.5);
+      fit(where, 250);
+      const count = txt(s, IX2 + IW2 - 132, y + RH / 2, "0", 25, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE, 4);
+      const use = this.useTag(s, IX2 + IW2 - 82, y + RH / 2, STR.bagUse.ore);
       this.tap(bg, () => this.go("ore"));
-      const dot = this.dot(s, IX2 + 56, y + 12);
+      const dot = this.dot(s, IX2 + 68, y + 16);
       v.add([bg, glow, icon, name, where, count, ...use, dot]);
       return { count, glow, dot };
     });
-    const dy = TOP2 + 158 + N2 * (RH + 6) + 14;
-    v.add(s.add.image(W27 / 2, dy + 4, KEY4("divider")).setDisplaySize(IW2 - 140, (IW2 - 140) * 95 / 402));
+    const dy = TOP2 + 166 + N2 * (RH + 8) + 18;
+    v.add(s.add.image(W27 / 2, dy + 4, KEY4("divider")).setDisplaySize(IW2 - 200, (IW2 - 200) * 95 / 402));
     const others = [
       ["key", 4.2, STR.bagKeys, "keys"],
       ["essence", 3.2, STR.bagEssence, "essence"],
       ["sealed", 3, STR.bagSealed, "sealed"],
       ["gem_ruby", 3.4, STR.bagGems, "gems"]
     ];
-    const BW = (IW2 - 12) / 2, BH = 56, kb = BH / 120;
+    const BW = (IW2 - 14) / 2, BH = 66, kb = BH / 120;
     this.otherDots = {};
     this.otherTexts = others.map(([icon, sc, label, kind], i) => {
-      const x = IX2 + i % 2 * (BW + 12), y = dy + 40 + Math.floor(i / 2) * (BH + 8);
+      const x = IX2 + i % 2 * (BW + 14), y = dy + 44 + Math.floor(i / 2) * (BH + 12);
       const bg = nine2(s, KEY4("box"), x, y, BW, BH, 125, 40, 0, 0, kb);
-      const img = s.add.image(x + 33, y + BH / 2, icon).setScale(sc);
-      const lab = txt(s, x + 66, y + BH / 2, label, 16, "#e8dcff", true).setOrigin(0, 0.5).setStroke(STROKE, 3);
-      const val = txt(s, x + BW - 40, y + BH / 2, "0", 21, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE, 4);
-      const arrow = txt(s, x + BW - 22, y + BH / 2 - 1, "\u203A", 28, TXT.gold, true).setOrigin(0.5).setStroke(STROKE, 4);
+      const img = s.add.image(x + 36, y + BH / 2, icon).setScale(sc);
+      const lab = txt(s, x + 76, y + BH / 2, label, 16, "#e8dcff", true).setOrigin(0, 0.5).setStroke(STROKE, 3);
+      const val = txt(s, x + BW - 58, y + BH / 2, "0", 21, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE, 4);
+      const arrow = txt(s, x + BW - 38, y + BH / 2 - 1, "\u203A", 28, TXT.gold, true).setOrigin(0.5).setStroke(STROKE, 4);
       this.tap(bg, () => this.go(kind));
-      const dot = this.dot(s, x + 52, y + 12);
+      const dot = this.dot(s, x + 58, y + 14);
       v.add([bg, img, lab, val, arrow, dot]);
       this.otherDots[kind] = dot;
       return val;
     });
-    this.tradeBtn = new Button(s, W27 / 2 - 112, BOTTOM - 86, 300, 70, STR.bagTrade, () => this.show("trade", true), { fontSize: 22 });
-    this.closeBtn = new Button(s, W27 / 2 + 168, BOTTOM - 86, 180, 70, STR.close, () => this.close(), {
+    this.tradeBtn = new Button(s, W27 / 2 - 100, BTN_Y, 270, 70, STR.bagTrade, () => this.show("trade", true), { fontSize: 22 });
+    this.closeBtn = new Button(s, W27 / 2 + 156, BTN_Y, 170, 70, STR.close, () => this.close(), {
       fontSize: 22,
       color: COL.card,
       border: COL.border
@@ -15155,24 +15156,24 @@ var ResourcesModal = class extends Modal {
   buildTrade(s) {
     const v = this.trade = s.add.container(0, 0);
     this.add(v);
-    const GAP4 = 8, CW = (IW2 - GAP4 * (N2 - 1)) / N2, CH2 = 104;
+    const GAP4 = 8, CW = (IW2 - GAP4 * (N2 - 1)) / N2, CH2 = 118;
     const chips = (y, side) => WORLDS.map((wd, i) => {
       const x = IX2 + CW / 2 + i * (CW + GAP4);
       const sel = s.add.image(x, y, KEY4("chip_sel")).setDisplaySize(CW * 374 / 312, CH2 * 367 / 299).setVisible(false);
       const bg = s.add.image(x, y, KEY4("chip")).setDisplaySize(CW, CH2).setInteractive({ useHandCursor: true });
-      const icon = s.add.image(x, y - 18, `ore_${i}`).setDisplaySize(42, 42);
-      const name = txt(s, x, y + 16, wd.mineral.name, 13, hexText(wd.mineral.light), true).setOrigin(0.5).setStroke(STROKE, 3);
-      fit(name, CW - 16);
-      const count = txt(s, x, y + 35, "0", 15, TXT.main, true).setOrigin(0.5).setStroke(STROKE, 3);
+      const icon = s.add.image(x, y - 22, `ore_${i}`).setDisplaySize(42, 42);
+      const name = txt(s, x, y + 12, wd.mineral.name, 13, hexText(wd.mineral.light), true).setOrigin(0.5).setStroke(STROKE, 3);
+      fit(name, CW - 26);
+      const count = txt(s, x, y + 32, "0", 15, TXT.main, true).setOrigin(0.5).setStroke(STROKE, 3);
       bg.on("pointerup", () => this.pick(side, i));
       v.add([sel, bg, icon, name, count]);
       return { bg, sel, count };
     });
-    v.add(txt(s, IX2, TOP2 + 172, STR.tradeGive, 20, TXT.gold, true).setOrigin(0, 0.5).setStroke(STROKE, 4));
-    this.giveChips = chips(TOP2 + 248, "from");
-    v.add(txt(s, IX2, TOP2 + 330, STR.tradeGet, 20, TXT.gold, true).setOrigin(0, 0.5).setStroke(STROKE, 4));
-    this.getChips = chips(TOP2 + 406, "to");
-    const ay = TOP2 + 510;
+    v.add(txt(s, IX2 + 6, TOP2 + 170, STR.tradeGive, 20, TXT.gold, true).setOrigin(0, 0.5).setStroke(STROKE, 4));
+    this.giveChips = chips(TOP2 + 252, "from");
+    v.add(txt(s, IX2 + 6, TOP2 + 346, STR.tradeGet, 20, TXT.gold, true).setOrigin(0, 0.5).setStroke(STROKE, 4));
+    this.getChips = chips(TOP2 + 428, "to");
+    const ay = TOP2 + 540;
     const small = { fontSize: 20, color: COL.card, border: COL.border };
     const minus = new Button(s, IX2 + 40, ay, 80, 60, "\u2212", () => this.step(-1), { ...small, fontSize: 30 });
     this.lotText = txt(s, IX2 + 128, ay, "", 24, TXT.main, true).setOrigin(0.5).setStroke(STROKE, 4);
@@ -15183,7 +15184,7 @@ var ResourcesModal = class extends Modal {
       this.refresh();
     }, small);
     v.add([minus, this.lotText, plus, ten, max]);
-    const PH = 78, py = TOP2 + 584, kp = PH / 160;
+    const PH = 82, py = TOP2 + 616, kp = PH / 160;
     v.add(nine2(s, KEY4("preview"), IX2, py, IW2, PH, 80, 80, 0, 0, kp));
     v.add(s.add.image(W27 / 2, py + PH / 2, KEY4("arrow")).setScale(0.55));
     this.giveIcon = s.add.image(IX2 + 76, py + PH / 2, "ore_0").setDisplaySize(42, 42);
@@ -15192,11 +15193,11 @@ var ResourcesModal = class extends Modal {
     this.getText = txt(s, W27 / 2 + 90, py + PH / 2, "", 26, "#9fe8a0", true).setOrigin(0, 0.5).setStroke(STROKE, 4);
     this.tradeNote = txt(s, W27 / 2, py + PH + 26, "", 16, "#cdb8ec").setOrigin(0.5).setAlign("center").setWordWrapWidth(IW2).setStroke(STROKE, 3);
     v.add([this.giveIcon, this.giveText, this.getIcon, this.getText, this.tradeNote]);
-    this.doBtn = new Button(s, W27 / 2 - 112, BOTTOM - 86, 300, 70, STR.tradeDo, () => this.doTrade(), {
+    this.doBtn = new Button(s, W27 / 2 - 100, BTN_Y, 270, 70, STR.tradeDo, () => this.doTrade(), {
       fontSize: 24,
       onDisabledClick: () => s.toast.show(STR.tradeNeed(BALANCE.mineralTrade.give, WORLDS[this.from].mineral.name), 2e3)
     });
-    this.backBtn = new Button(s, W27 / 2 + 168, BOTTOM - 86, 180, 70, STR.close, () => this.back(), {
+    this.backBtn = new Button(s, W27 / 2 + 156, BTN_Y, 170, 70, STR.close, () => this.back(), {
       fontSize: 22,
       color: COL.card,
       border: COL.border
