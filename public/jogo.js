@@ -5178,6 +5178,28 @@ var STR = {
   notEquipped: "Livre (equipe pela ficha do her\xF3i)",
   forgeBtn: (plus, gold, min, mineral) => `Forjar +${plus} \xB7 ${gold} ouro \xB7 ${min} ${mineral}`,
   forgeMax: "Forja no m\xE1ximo (+15)",
+  forgeChanceLbl: "SUCESSO",
+  forgePickShort: "Seus itens (equipados primeiro)",
+  forgeStampOk: (p) => `SUCESSO! +${p}`,
+  forgeStampFail: "FALHOU",
+  forgeStampBroke: "QUEBROU!",
+  forgeStatLine: (a, b) => `${a}  \u279C  ${b}`,
+  forgeRiskNone: "\u2713 Sem risco: sucesso garantido",
+  forgeRiskBreak: (b) => `\u26A0 Se falhar: ${b}% de chance de QUEBRAR`,
+  forgeRiskKeep: "Se falhar, o item fica como est\xE1",
+  forgeBtnBig: (p) => `FORJAR +${p}`,
+  gemFuseBtn: "FUNDIR 3 \u279C 1",
+  gemsMine: "Suas gemas (verde = d\xE1 para fundir)",
+  gemStamp: (l) => `NV ${l}!`,
+  gemStampMany: (n) => `${n} FUS\xD5ES!`,
+  gemLvlShort: (l) => `Nv ${l}`,
+  gemTitleStep: (name, a, b) => `${name}  Nv ${a} \u279C Nv ${b}`,
+  gemHaveLine: (h, f) => h >= 3 ? `Voc\xEA tem ${h} \xB7 d\xE1 para fundir ${f}\xD7` : `Voc\xEA tem ${h} de 3`,
+  altarRecipes: "Receitas (verde = pronta)",
+  altarHeroShort: "Her\xF3i",
+  altarStamp: (r) => `${r.toUpperCase()}!`,
+  altarSubShort: "Usa os mais fracos. Equipados, em campo e travados ficam de fora.",
+  altarBtnIdle: "COMBINAR",
   forgeChance: (c, b) => c >= 100 ? "Chance de sucesso: 100%" : b > 0 ? `Chance: ${c}% \xB7 Se falhar: ${b}% de quebrar o item` : `Chance: ${c}% \xB7 Se falhar, o item fica como est\xE1`,
   forgeConfirm: (c) => `Arriscar? ${c}% de sucesso`,
   forgeSuccess: (p) => `Sucesso! Agora +${p}`,
@@ -5293,7 +5315,7 @@ ${n} ${ore}`,
   altarItem: (n, slot, from, to) => `${n}\xD7 ${slot} ${from} \u2192 ${to}`,
   altarHero: (n, from, to) => `${n}\xD7 her\xF3i ${from} \u2192 1 ${to} aleat\xF3rio`,
   altarHave: (h, n) => `Voc\xEA tem ${h}/${n}`,
-  altarBtn: (c) => `Combinar \xB7 ${c}`,
+  altarBtn: (c) => `COMBINAR \xB7 ${c}`,
   altarDone: "Combinado!",
   altarNeed: "Faltam pe\xE7as, ouro, ou voc\xEA ficaria com menos de 3 her\xF3is",
   lock: "Travar",
@@ -9097,25 +9119,43 @@ function gemEffect(key) {
 
 // src/ui/RitualPanel.js
 var W2 = BALANCE.screen.width;
+var ROOM_X = 24;
 var ROOM_Y = 92;
-var BODY_Y = ROOM_Y + 368;
-var ROWS = 4;
-var ROW_H2 = 92;
-var STRIP = 6;
+var ROOM_W = 672;
+var ROOM_H = 360;
+var BODY_Y = ROOM_Y + ROOM_H + 16;
 var ROOMS = [["forja", "forge"], ["gemas", "gems"], ["camara", "altar"]];
+var STAGE = { x: ROOM_X + ROOM_W / 2, y: ROOM_Y + 236 };
+var STROKE = "#12081c";
+var GREEN = "#8fe07a";
+var RED = "#ff7a6a";
+var STRIP = 5;
+var GEM_COLS = 5;
+var GEM_ROWS = 3;
+var REC_COLS = 3;
+var REC_ROWS = 3;
+var bigText = (s, x, y, str, size, color) => s.add.text(x, y, str, { fontFamily: TITLE_FONT, fontSize: fs(size), color }).setOrigin(0.5).setStroke(STROKE, Math.max(5, Math.round(size / 5)));
+var hex = (c) => `#${c.toString(16).padStart(6, "0")}`;
 var RitualPanel = class extends Panel {
   constructor(scene, { onClose, onGemMerged, onCombined, onItem }) {
     super(scene, STR.ritualTitle, onClose);
     this.view = "forja";
     this.onItem = onItem;
-    this.room = new RoomView(scene, 24, ROOM_Y);
+    this.onGemMerged = onGemMerged;
+    this.onCombined = onCombined;
+    this.busy = false;
+    this.room = new RoomView(scene, ROOM_X, ROOM_Y);
     this.add(this.room);
-    this.roomName = txt(scene, 40, ROOM_Y + 22, "", 22, TXT.gold, true).setOrigin(0, 0.5).setStroke("#12081c", 6);
+    this.stageShade = scene.add.ellipse(STAGE.x, STAGE.y + 70, 420, 120, 0, 0.28);
+    this.add(this.stageShade);
+    this.roomName = txt(scene, ROOM_X + 16, ROOM_Y + 22, "", 22, TXT.gold, true).setOrigin(0, 0.5).setStroke(STROKE, 6);
     this.add(this.roomName);
-    this.roomBtns = ROOMS.map(([id, key], i) => {
+    this.roomBtns = ROOMS.map(([id], i) => {
       const b = new Button(scene, 236 + i * 118, 44, 112, 52, STR.ritualRooms[id], () => {
-        this.view = id;
-        this.refresh();
+        if (!this.busy) {
+          this.view = id;
+          this.refresh();
+        }
       }, {
         fontSize: 18,
         color: COL.card,
@@ -9125,11 +9165,62 @@ var RitualPanel = class extends Panel {
       this.add(b);
       return b;
     });
+    this.sparks = scene.add.particles(0, 0, "spark", {
+      speed: { min: 120, max: 340 },
+      angle: { min: 200, max: 340 },
+      lifespan: 650,
+      gravityY: 600,
+      scale: { start: 2.8, end: 0 },
+      tint: [16765024, 16747056, 16777215],
+      emitting: false
+    });
     this.views = {};
     this.buildForge(scene);
-    this.buildGems(scene, onGemMerged);
-    this.buildAltar(scene, onCombined);
+    this.buildGems(scene);
+    this.buildAltar(scene);
+    this.add(this.sparks);
+    this.stamp = bigText(scene, STAGE.x, STAGE.y - 40, "", 54, "#ffe27a").setDepth(5).setVisible(false);
+    this.add(this.stamp);
     this.onOpen = () => this.refresh();
+  }
+  // ---------- peças comuns ----------
+  // Cartão escuro com borda.
+  box(s, v, x, y, w, h, border = COL.border) {
+    const b = card(s, x, y, w, h, border, 1182238);
+    v.add(b);
+    return b;
+  }
+  // Custo com o que você tem: "ícone 1,2K" e "ícone 12 / 340" (vermelho se falta).
+  costChip(s, v, x, y) {
+    const icon = s.add.image(x, y, "coin").setDisplaySize(36, 36);
+    const t = txt(s, x + 24, y, "", 21, TXT.main, true).setOrigin(0, 0.5).setStroke(STROKE, 4);
+    v.add([icon, t]);
+    return {
+      icon,
+      t,
+      set: (key, text2, ok) => {
+        icon.setTexture(key).setDisplaySize(36, 36);
+        t.setText(text2).setColor(ok ? TXT.main : RED);
+      },
+      setVisible: (on) => {
+        icon.setVisible(on);
+        t.setVisible(on);
+      }
+    };
+  }
+  // Carimbo do resultado no palco (SUCESSO / FALHOU / QUEBROU / NOVA GEMA ...).
+  showStamp(text2, color, good) {
+    const s = this.scene;
+    const t = this.stamp;
+    s.tweens.killTweensOf(t);
+    t.setText(text2).setColor(color).setVisible(true).setAlpha(1).setScale(0.3).setAngle(good ? -4 : 3).setY(STAGE.y - 40);
+    s.tweens.add({ targets: t, scale: 1, duration: 260, ease: "Back.easeOut" });
+    s.tweens.add({ targets: t, alpha: 0, y: STAGE.y - 80, delay: 1100, duration: 380, onComplete: () => t.setVisible(false) });
+    if (good) {
+      const ring = s.add.circle(STAGE.x, STAGE.y, 30, 16769658, 0).setStrokeStyle(8, 16769658, 0.9);
+      this.add(ring);
+      s.tweens.add({ targets: ring, scale: 5, alpha: 0, duration: 520, ease: "Cubic.easeOut", onComplete: () => ring.destroy() });
+    }
   }
   // ---------- Forja ----------
   buildForge(s) {
@@ -9137,111 +9228,149 @@ var RitualPanel = class extends Panel {
     this.add(v);
     this.forgePage = 0;
     this.sel = null;
-    v.add(txt(s, 24, BODY_Y + 14, STR.forgePick, 18, TXT.dim).setOrigin(0, 0.5));
-    const cw = 98;
-    const x0 = (W2 - (STRIP * cw + (STRIP - 1) * 8) - 2 * 52) / 2 + 52;
+    this.fGlow = s.add.circle(STAGE.x, STAGE.y, 74, 16777215, 0.22);
+    this.fIcon = s.add.image(STAGE.x, STAGE.y, "item_ring_0").setDisplaySize(132, 132);
+    this.fPlus = bigText(s, STAGE.x + 70, STAGE.y - 58, "", 30, "#ffe27a");
+    v.add([this.fGlow, this.fIcon, this.fPlus]);
+    s.tweens.add({ targets: [this.fIcon], y: STAGE.y - 8, duration: 1200, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+    s.tweens.add({ targets: this.fGlow, scale: 1.18, alpha: 0.1, duration: 1200, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+    const y0 = BODY_Y;
+    this.box(s, v, 24, y0, W2 - 48, 180, COL.gold);
+    this.gauge = s.add.graphics();
+    this.gaugePct = bigText(s, 110, y0 + 82, "", 32, TXT.main);
+    this.gaugeLbl = txt(s, 110, y0 + 118, STR.forgeChanceLbl, 11, TXT.dim, true).setOrigin(0.5);
+    v.add([this.gauge, this.gaugePct, this.gaugeLbl]);
+    this.fTitle = txt(s, 206, y0 + 30, "", 21, TXT.main, true).setOrigin(0, 0.5).setStroke(STROKE, 4);
+    this.fStep = bigText(s, 206, y0 + 72, "", 30, "#ffe27a").setOrigin(0, 0.5);
+    this.fStat = txt(s, 206, y0 + 110, "", 18, TXT.main, true).setOrigin(0, 0.5);
+    this.fRisk = txt(s, 206, y0 + 146, "", 16, TXT.dim, true).setOrigin(0, 0.5);
+    this.fInfo = new Button(s, W2 - 70, y0 + 34, 64, 48, "\u24D8", () => {
+      const it = this.selected();
+      if (it) this.onItem(it);
+    }, {
+      fontSize: 24,
+      color: COL.card,
+      border: COL.border
+    });
+    this.fEmpty = txt(s, W2 / 2, y0 + 90, STR.forgeEmpty, 20, TXT.dim).setOrigin(0.5).setAlign("center").setWordWrapWidth(W2 - 120);
+    v.add([this.fTitle, this.fStep, this.fStat, this.fRisk, this.fInfo, this.fEmpty]);
+    const cy = y0 + 214;
+    this.fGold = this.costChip(s, v, 150, cy);
+    this.fOre = this.costChip(s, v, 400, cy);
+    this.forgeBtn = new Button(s, W2 / 2, y0 + 290, W2 - 100, 92, "", () => this.doForge(), {
+      fontSize: 30,
+      onDisabledClick: () => {
+        const it = this.selected();
+        s.toast.show(!it ? STR.forgeEmpty : it.plus >= BALANCE.forge.maxPlus ? STR.forgeMax : STR.forgeNoRes, 1600);
+      }
+    });
+    v.add(this.forgeBtn);
+    const sy = y0 + 362;
+    v.add(txt(s, 30, sy, STR.forgePickShort, 19, TXT.gold, true).setOrigin(0, 0.5).setStroke(STROKE, 4));
+    this.fPage = txt(s, W2 - 30, sy, "", 16, TXT.dim, true).setOrigin(1, 0.5);
+    v.add(this.fPage);
+    const cw = 108, gap = 10;
+    const x0 = (W2 - (STRIP * cw + (STRIP - 1) * gap)) / 2;
     this.stripCells = [];
     for (let i = 0; i < STRIP; i++) {
-      const x = x0 + i * (cw + 8);
-      const y = BODY_Y + 34;
+      const x = x0 + i * (cw + gap), y = sy + 26;
       const bg = card(s, x, y, cw, cw, COL.border, 1182238);
-      const back = rarityBack(s, x + cw / 2, y + cw / 2, cw - 8);
-      const icon = s.add.image(x + cw / 2, y + cw / 2, "item_ring_0").setScale(5);
-      const plus = txt(s, x + 8, y + 14, "", 17, TXT.main).setOrigin(0, 0.5).setStroke("#12081c", 4);
+      const back = rarityBack(s, x + cw / 2, y + cw / 2, cw - 10);
+      const icon = s.add.image(x + cw / 2, y + cw / 2, "item_ring_0").setDisplaySize(cw - 22, cw - 22);
+      const plus = txt(s, x + 8, y + 16, "", 16, TXT.main, true).setOrigin(0, 0.5).setStroke(STROKE, 4);
+      const eq = txt(s, x + cw - 8, y + cw - 14, "E", 14, "#ffe27a", true).setOrigin(1, 0.5).setStroke(STROKE, 4);
       bg.setInteractive({ useHandCursor: true });
-      const c = { bg, back, icon, plus, item: null };
+      const c = { bg, back, icon, plus, eq, item: null };
       bg.on("pointerup", () => {
-        if (c.item) {
+        if (c.item && !this.busy) {
+          Sfx.play("click");
           this.sel = c.item.uid;
           this.refresh();
         }
       });
-      v.add([bg, back, icon, plus]);
+      v.add([bg, back, icon, plus, eq]);
       this.stripCells.push(c);
     }
-    this.prevBtn = new Button(s, x0 - 30, BODY_Y + 34 + cw / 2, 46, cw, "<", () => this.turn(-1), { fontSize: 24, color: COL.card, border: COL.border });
-    this.nextBtn = new Button(s, x0 + STRIP * (cw + 8) + 22, BODY_Y + 34 + cw / 2, 46, cw, ">", () => this.turn(1), { fontSize: 24, color: COL.card, border: COL.border });
+    this.prevBtn = new Button(s, W2 / 2 - 80, sy + 26 + cw + 34, 120, 48, "\u25C0", () => this.turn(-1), { fontSize: 22, color: COL.card, border: COL.border });
+    this.nextBtn = new Button(s, W2 / 2 + 80, sy + 26 + cw + 34, 120, 48, "\u25B6", () => this.turn(1), { fontSize: 22, color: COL.card, border: COL.border });
     v.add([this.prevBtn, this.nextBtn]);
-    const by = BODY_Y + 150;
-    v.add(card(s, 24, by, W2 - 48, 150, COL.gold));
-    this.selIcon = s.add.image(92, by + 75, "item_ring_0").setScale(8);
-    this.selTitle = txt(s, 160, by + 30, "", 24, TXT.main).setOrigin(0, 0.5);
-    this.selChance = txt(s, 160, by + 66, "", 19, TXT.dim).setOrigin(0, 0.5);
-    this.selCost = txt(s, 160, by + 100, "", 19, TXT.gold).setOrigin(0, 0.5);
-    this.selInfo = new Button(s, W2 - 100, by + 38, 120, 48, STR.itemInfo, () => {
-      const it = this.selected();
-      if (it) this.onItem(it);
-    }, {
-      fontSize: 17,
-      color: COL.card,
-      border: COL.border
-    });
-    this.forgeEmpty = txt(s, W2 / 2, by + 75, STR.forgeEmpty, 20, TXT.dim).setOrigin(0.5).setAlign("center").setWordWrapWidth(W2 - 100);
-    v.add([this.selIcon, this.selTitle, this.selChance, this.selCost, this.selInfo, this.forgeEmpty]);
-    this.forgeBtn = new Button(s, W2 / 2, by + 196, W2 - 120, 74, "", () => this.doForge(), {
-      fontSize: 24,
-      color: COL.active,
-      border: COL.activeBorder,
-      onDisabledClick: () => {
-        const it = this.selected();
-        s.toast.show(it && it.plus >= BALANCE.forge.maxPlus ? STR.forgeMax : STR.forgeNoRes, 1400);
-      }
-    });
-    v.add(this.forgeBtn);
-    this.anvilSparks = s.add.particles(0, 0, "spark", {
-      speed: { min: 90, max: 260 },
-      angle: { min: 200, max: 340 },
-      lifespan: 600,
-      gravityY: 500,
-      scale: { start: 2.4, end: 0 },
-      tint: [16765024, 16747056, 16777215],
-      emitting: false
-    });
-    v.add(this.anvilSparks);
   }
   sortedItems() {
-    return [...economy.items].sort((a, b) => b.rarity - a.rarity || itemPower(b) - itemPower(a) || a.uid - b.uid);
+    const eq = (it) => economy.equippedBy(it.uid) ? 1 : 0;
+    return [...economy.items].sort((a, b) => eq(b) - eq(a) || b.rarity - a.rarity || itemPower(b) - itemPower(a) || a.uid - b.uid);
   }
   selected() {
     return this.sel !== null ? economy.itemByUid(this.sel) : null;
   }
   turn(d) {
+    if (this.busy) return;
     const pages = Math.max(1, Math.ceil(economy.items.length / STRIP));
     this.forgePage = Phaser.Math.Wrap(this.forgePage + d, 0, pages);
     this.refresh();
   }
+  drawGauge(chance) {
+    const g = this.gauge.clear();
+    const cx = 110, cy = BODY_Y + 92, r = 62;
+    const col = chance >= 1 ? 6279242 : chance >= 0.5 ? 15775792 : 14702139;
+    g.lineStyle(14, 2758720, 1).beginPath().arc(cx, cy, r, 0, Math.PI * 2).strokePath();
+    g.lineStyle(14, col, 1).beginPath().arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(1e-3, chance)).strokePath();
+    g.lineStyle(2, 13145642, 0.9).strokeCircle(cx, cy, r + 9).strokeCircle(cx, cy, r - 9);
+    this.gaugePct.setY(cy - 8).setColor(hex(col));
+    this.gaugeLbl.setY(cy + 22);
+  }
   doForge() {
     const it = this.selected();
-    if (!it) return;
+    if (!it || this.busy) return;
     const chance = forgeChance(it);
     if (chance < 1 && !this.armed) {
       this.armed = true;
       this.forgeBtn.setLabel(STR.forgeConfirm(Math.round(chance * 100)));
       this.scene.time.delayedCall(2500, () => {
-        this.armed = false;
-        this.refresh();
+        if (this.armed) {
+          this.armed = false;
+          this.refresh();
+        }
       });
       return;
     }
     this.armed = false;
-    const r = forge(it);
-    const cam = this.scene.cameras.main;
-    this.anvilSparks.explode(r === "success" ? 40 : 14, 24 + 330, ROOM_Y + 222);
-    if (r === "success") {
-      Sfx.play("reward");
-      this.scene.toast.show(STR.forgeSuccess(it.plus), 1400);
-      this.room.cheer();
-    } else if (r === "fail") {
-      Sfx.play("fail");
-      this.scene.toast.show(STR.forgeFail, 1600);
-      cam.shake(160, 6e-3);
-    } else if (r === "broke") {
-      Sfx.play("fail");
-      this.scene.toast.show(STR.forgeBroke, 2e3);
-      cam.shake(300, 0.012);
-    }
-    this.scene.saveSoon?.();
-    this.refresh();
+    this.busy = true;
+    this.forgeBtn.setEnabled(false);
+    const s = this.scene;
+    const cam = s.cameras.main;
+    [0, 1, 2].forEach((k) => s.time.delayedCall(k * 300, () => {
+      Sfx.play("boom");
+      this.sparks.explode(10 + k * 6, STAGE.x, STAGE.y + 30);
+      cam.shake(90, 4e-3 + k * 2e-3);
+      s.tweens.add({ targets: this.fIcon, scaleX: this.fIcon.scaleX * 0.86, scaleY: this.fIcon.scaleY * 1.08, duration: 70, yoyo: true });
+    }));
+    s.time.delayedCall(950, () => {
+      const r = forge(it);
+      if (r === "success") {
+        Sfx.play("reward");
+        this.sparks.explode(46, STAGE.x, STAGE.y);
+        this.showStamp(STR.forgeStampOk(it.plus), "#ffe27a", true);
+        this.room.cheer();
+      } else if (r === "fail") {
+        Sfx.play("fail");
+        this.showStamp(STR.forgeStampFail, "#d8d0e8", false);
+        s.tweens.add({ targets: this.fIcon, x: STAGE.x + 10, duration: 50, yoyo: true, repeat: 3, onComplete: () => this.fIcon.setX(STAGE.x) });
+      } else if (r === "broke") {
+        Sfx.play("fail");
+        cam.shake(300, 0.012);
+        this.showStamp(STR.forgeStampBroke, RED, false);
+        this.fIcon.setTint(16738906);
+        s.tweens.add({ targets: this.fIcon, alpha: 0, angle: 25, y: STAGE.y + 60, duration: 600, onComplete: () => {
+          this.fIcon.clearTint().setAlpha(1).setAngle(0).setY(STAGE.y);
+        } });
+        this.sel = null;
+      }
+      this.scene.saveSoon?.();
+      s.time.delayedCall(r === "broke" ? 700 : 350, () => {
+        this.busy = false;
+        this.refresh();
+      });
+    });
   }
   refreshForge() {
     const list = this.sortedItems();
@@ -9253,203 +9382,426 @@ var RitualPanel = class extends Panel {
       const it2 = page[i] || null;
       c.item = it2;
       c.icon.setVisible(!!it2);
+      c.eq.setVisible(!!it2 && !!economy.equippedBy(it2.uid));
       setRarityBack(c.back, it2 ? it2.rarity : null);
       c.plus.setVisible(!!it2 && it2.plus > 0);
       const on = it2 && it2.uid === this.sel;
       c.bg.setStrokeStyle(on ? 5 : 3, on ? COL.gold : it2 && it2.rarity > 0 ? RARITY_COLORS[it2.rarity] : COL.border);
       if (!it2) return;
-      c.icon.setTexture(itemIcon(it2));
+      c.icon.setTexture(itemIcon(it2)).setDisplaySize(86, 86);
       c.plus.setText(`+${it2.plus}`);
     });
     this.prevBtn.setVisible(pages > 1);
     this.nextBtn.setVisible(pages > 1);
+    this.fPage.setText(pages > 1 ? `${this.forgePage + 1}/${pages}` : "");
     const it = this.selected();
-    [this.selIcon, this.selTitle, this.selChance, this.selCost, this.selInfo].forEach((o) => o.setVisible(!!it));
-    this.forgeEmpty.setVisible(!it);
+    const parts = [this.fIcon, this.fGlow, this.fPlus, this.fTitle, this.fStep, this.fStat, this.fRisk, this.fInfo, this.gauge, this.gaugePct, this.gaugeLbl];
+    parts.forEach((o) => o.setVisible(!!it));
+    this.fEmpty.setVisible(!it);
+    this.fGold.setVisible(!!it);
+    this.fOre.setVisible(!!it);
     if (!it) {
       this.forgeBtn.setLabel(STR.forgeBtnIdle).setEnabled(false);
       return;
     }
-    this.selIcon.setTexture(itemIcon(it));
-    fit(this.selTitle.setText(itemTitle(it)).setColor(RARITY_TEXT[it.rarity]), 380);
+    this.fIcon.setTexture(itemIcon(it)).setDisplaySize(132, 132);
+    this.fGlow.setFillStyle(RARITY_COLORS[it.rarity], 0.3);
+    this.fPlus.setText(it.plus ? `+${it.plus}` : "");
+    fit(this.fTitle.setText(itemTitle(it)).setColor(RARITY_TEXT[it.rarity]), W2 - 206 - 100);
     if (it.plus >= BALANCE.forge.maxPlus) {
-      this.selChance.setText(STR.forgeMax);
-      this.selCost.setText("");
+      this.drawGauge(1);
+      this.gaugePct.setText("MAX");
+      this.fStep.setText(`+${it.plus}`);
+      this.fStat.setText(STR.forgeMax);
+      this.fRisk.setText("");
+      this.fGold.setVisible(false);
+      this.fOre.setVisible(false);
       this.forgeBtn.setLabel(STR.forgeMax).setEnabled(false);
       return;
     }
     const chance = forgeChance(it);
+    const brk = forgeBreakChance(it);
+    this.drawGauge(chance);
+    this.gaugePct.setText(`${Math.round(chance * 100)}%`);
+    this.fStep.setText(`+${it.plus}  \u279C  +${it.plus + 1}`);
+    const main = itemMain(it);
+    const now = itemStats(it)[main];
+    const next = itemStats({ ...it, plus: it.plus + 1 })[main];
+    fit(this.fStat.setText(STR.forgeStatLine(attrText(main, now), attrText(main, next).replace(/^\+/, "+"))), W2 - 206 - 40);
+    if (chance >= 1) this.fRisk.setText(STR.forgeRiskNone).setColor(GREEN);
+    else if (brk > 0) this.fRisk.setText(STR.forgeRiskBreak(Math.round(brk * 100))).setColor(RED);
+    else this.fRisk.setText(STR.forgeRiskKeep).setColor(TXT.dim);
+    fit(this.fRisk, W2 - 206 - 40);
     const cost = forgeCost(it);
-    this.selChance.setText(STR.forgeChance(Math.round(chance * 100), Math.round(forgeBreakChance(it) * 100))).setColor(chance >= 1 ? TXT.good : chance >= 0.5 ? TXT.gold : TXT.bad);
-    fit(this.selCost.setText(STR.forgeCostLine(fmt(cost.gold), cost.minerals, WORLDS[cost.world].mineral.name)), 380);
-    if (!this.armed) this.forgeBtn.setLabel(STR.forgeBtnShort(it.plus + 1));
-    this.forgeBtn.setEnabled(canAffordForge(it));
+    const have = economy.minerals[cost.world];
+    this.fGold.set("coin", fmt(cost.gold), economy.gold >= cost.gold);
+    this.fOre.set(`ore_${cost.world}`, `${cost.minerals} / ${fmt(have)} ${WORLDS[cost.world].mineral.name}`, have >= cost.minerals);
+    fit(this.fOre.t, W2 - 400 - 60);
+    if (!this.armed) this.forgeBtn.setLabel(STR.forgeBtnBig(it.plus + 1));
+    this.forgeBtn.setEnabled(canAffordForge(it) && !this.busy);
   }
   // ---------- Gemas ----------
-  buildGems(s, onGemMerged) {
+  buildGems(s) {
     const v = this.views.gemas = s.add.container(0, 0);
     this.add(v);
     this.gemPage = 0;
-    this.gemsEmpty = txt(s, W2 / 2, BODY_Y + 180, STR.gemsEmpty, 21, TXT.dim).setOrigin(0.5).setAlign("center").setWordWrapWidth(W2 - 120);
-    v.add(this.gemsEmpty);
-    this.gemRows = [];
-    for (let i = 0; i < ROWS; i++) {
-      const y = BODY_Y + 6 + i * ROW_H2;
-      const bg = card(s, 24, y, W2 - 48, ROW_H2 - 8);
-      const icon = s.add.image(68, y + 42, "gem_ruby").setScale(5);
-      const name = txt(s, 112, y + 18, "", 21, TXT.main).setOrigin(0, 0.5);
-      const eff = txt(s, 112, y + 43, "", 17, TXT.gold).setOrigin(0, 0.5);
-      const count = txt(s, 112, y + 66, "", 16, TXT.dim).setOrigin(0, 0.5);
-      const row = { bg, icon, name, eff, count, key: null };
-      row.one = new Button(s, 470, y + 42, 170, 60, "", () => this.doMerge(row.key, false, onGemMerged), {
-        fontSize: 15,
-        color: COL.royal,
-        border: COL.royalBorder,
-        onDisabledClick: () => this.gemWhy(row.key)
+    this.gemSel = null;
+    const sy = STAGE.y + 10;
+    this.gIn = [-1, 0, 1].map((k) => {
+      const x = STAGE.x - 150 + k * 92;
+      const sock = s.add.image(x, sy, "gem_empty").setDisplaySize(84, 84);
+      const gem = s.add.image(x, sy, "gem_ruby").setDisplaySize(58, 58);
+      v.add([sock, gem]);
+      return { sock, gem, x };
+    });
+    this.gArrow = bigText(s, STAGE.x + 40, sy, "\u279C", 44, "#ffe27a");
+    this.gOutGlow = s.add.circle(STAGE.x + 150, sy, 62, 16777215, 0.25);
+    this.gOutSock = s.add.image(STAGE.x + 150, sy, "gem_empty").setDisplaySize(112, 112);
+    this.gOut = s.add.image(STAGE.x + 150, sy, "gem_ruby").setDisplaySize(78, 78);
+    this.gOutLvl = bigText(s, STAGE.x + 150, sy + 66, "", 22, "#ffe27a");
+    v.add([this.gArrow, this.gOutGlow, this.gOutSock, this.gOut, this.gOutLvl]);
+    s.tweens.add({ targets: this.gOutGlow, scale: 1.2, alpha: 0.08, duration: 1100, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+    const y0 = BODY_Y;
+    this.box(s, v, 24, y0, W2 - 48, 168, COL.gold);
+    this.gTitle = txt(s, 48, y0 + 30, "", 22, TXT.main, true).setOrigin(0, 0.5).setStroke(STROKE, 4);
+    this.gEff = txt(s, 48, y0 + 66, "", 19, TXT.gold, true).setOrigin(0, 0.5).setStroke(STROKE, 4);
+    this.gHave = txt(s, 48, y0 + 100, "", 17, TXT.dim, true).setOrigin(0, 0.5);
+    this.gGold = this.costChip(s, v, 66, y0 + 138);
+    this.gOre = this.costChip(s, v, 300, y0 + 138);
+    this.gEmpty = txt(s, W2 / 2, y0 + 84, STR.gemsEmpty, 20, TXT.dim).setOrigin(0.5).setAlign("center").setWordWrapWidth(W2 - 120);
+    v.add([this.gTitle, this.gEff, this.gHave, this.gEmpty]);
+    const by = y0 + 220;
+    this.gemBtn = new Button(s, 24 + (W2 - 60) * 0.31, by, (W2 - 60) * 0.62, 84, STR.gemFuseBtn, () => this.doMerge(false), {
+      fontSize: 28,
+      onDisabledClick: () => this.gemWhy()
+    });
+    this.gemAllBtn = new Button(s, W2 - 24 - (W2 - 60) * 0.18, by, (W2 - 60) * 0.36, 84, STR.gemMergeAll, () => this.doMerge(true), {
+      fontSize: 20,
+      color: COL.royal,
+      border: COL.royalBorder,
+      onDisabledClick: () => this.gemWhy()
+    });
+    v.add([this.gemBtn, this.gemAllBtn]);
+    const gy = by + 64;
+    v.add(txt(s, 30, gy, STR.gemsMine, 19, TXT.gold, true).setOrigin(0, 0.5).setStroke(STROKE, 4));
+    this.gPage = txt(s, W2 - 30, gy, "", 16, TXT.dim, true).setOrigin(1, 0.5);
+    v.add(this.gPage);
+    const cw = 116, gap = 12;
+    const x0 = (W2 - (GEM_COLS * cw + (GEM_COLS - 1) * gap)) / 2;
+    this.gemTiles = [];
+    for (let i = 0; i < GEM_COLS * GEM_ROWS; i++) {
+      const x = x0 + i % GEM_COLS * (cw + gap), y = gy + 24 + Math.floor(i / GEM_COLS) * (98 + gap);
+      const bg = card(s, x, y, cw, 98, COL.border, 1182238);
+      const icon = s.add.image(x + cw / 2, y + 42, "gem_ruby").setDisplaySize(56, 56);
+      const lvl = txt(s, x + cw / 2, y + 82, "", 15, TXT.main, true).setOrigin(0.5).setStroke(STROKE, 4);
+      const n = txt(s, x + cw - 8, y + 14, "", 15, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE, 4);
+      const dot = s.add.circle(x + 12, y + 12, 7, 6279242).setStrokeStyle(2, 797192);
+      bg.setInteractive({ useHandCursor: true });
+      const t = { bg, icon, lvl, n, dot, key: null };
+      bg.on("pointerup", () => {
+        if (t.key && !this.busy) {
+          Sfx.play("click");
+          this.gemSel = t.key;
+          this.refresh();
+        }
       });
-      row.all = new Button(s, 618, y + 42, 116, 60, STR.gemMergeAll, () => this.doMerge(row.key, true, onGemMerged), {
-        fontSize: 16,
-        color: COL.card,
-        border: COL.border,
-        onDisabledClick: () => this.gemWhy(row.key)
-      });
-      v.add([bg, icon, name, eff, count, row.one, row.all]);
-      this.gemRows.push(row);
+      v.add([bg, icon, lvl, n, dot]);
+      this.gemTiles.push(t);
     }
-    this.gemPager = this.pager(s, v, BODY_Y + ROWS * ROW_H2 + 30, (d) => this.turnGems(d));
-  }
-  pager(s, v, y, fn) {
-    const t = txt(s, W2 / 2, y, "", 20, TXT.dim).setOrigin(0.5);
-    const a = new Button(s, 250, y, 110, 48, "<", () => fn(-1), { fontSize: 24, color: COL.card, border: COL.border });
-    const b = new Button(s, 470, y, 110, 48, ">", () => fn(1), { fontSize: 24, color: COL.card, border: COL.border });
-    v.add([t, a, b]);
-    return { t, items: [t, a, b] };
+    const py = gy + 24 + GEM_ROWS * (98 + gap) + 22;
+    this.gPrev = new Button(s, W2 / 2 - 80, py, 120, 44, "\u25C0", () => this.turnGems(-1), { fontSize: 22, color: COL.card, border: COL.border });
+    this.gNext = new Button(s, W2 / 2 + 80, py, 120, 44, "\u25B6", () => this.turnGems(1), { fontSize: 22, color: COL.card, border: COL.border });
+    v.add([this.gPrev, this.gNext]);
   }
   turnGems(d) {
-    const pages = Math.max(1, Math.ceil(gemStacks().length / ROWS));
+    if (this.busy) return;
+    const pages = Math.max(1, Math.ceil(gemStacks().length / (GEM_COLS * GEM_ROWS)));
     this.gemPage = Phaser.Math.Wrap(this.gemPage + d, 0, pages);
     this.refresh();
   }
-  // Toque no "Fundir" apagado: diz o que falta (3 iguais, ouro ou o minério da fusão).
-  gemWhy(key) {
+  gemWhy() {
+    const key = this.gemSel;
     const g = key && parseGem(key);
     if (!g) return;
     const why = mergeBlock(key);
     const m = mergeMineral(g.lvl);
     const msg = why === "gold" ? STR.gemNeedGold(fmt(mergeCost(g.lvl))) : why === "mineral" ? STR.gemNeedMineral(m.n, WORLDS[m.world].mineral.name, fmt(economy.minerals[m.world])) : why === "max" ? STR.gemMax : STR.gemNeed;
-    this.scene.toast.show(msg, 2200);
+    this.scene.toast.show(msg, 2400);
   }
-  doMerge(key, all, cb) {
-    if (!key) return;
+  doMerge(all) {
+    const key = this.gemSel;
+    if (!key || this.busy || !canMerge(key)) return;
     const g = parseGem(key);
-    const n = all ? mergeAll(key) : mergeGem(key) ? 1 : 0;
-    if (n > 0) {
-      Sfx.play("reward");
-      this.room.cheer();
-      this.scene.toast.show(STR.gemMerged(gemLabel(gemKey(g.type, g.lvl + 1))), 1400);
-      cb?.();
-    }
-    this.refresh();
+    const s = this.scene;
+    this.busy = true;
+    this.gemBtn.setEnabled(false);
+    this.gemAllBtn.setEnabled(false);
+    const out = this.gOut;
+    this.gIn.forEach((c, k) => {
+      const ghost = s.add.image(c.x, c.gem.y, c.gem.texture.key).setDisplaySize(58, 58);
+      this.views.gemas.add(ghost);
+      s.tweens.add({
+        targets: ghost,
+        x: out.x,
+        y: out.y,
+        scale: ghost.scale * 0.6,
+        delay: k * 70,
+        duration: 360,
+        ease: "Cubic.easeIn",
+        onComplete: () => ghost.destroy()
+      });
+    });
+    s.time.delayedCall(520, () => {
+      const n = all ? mergeAll(key) : mergeGem(key) ? 1 : 0;
+      if (n > 0) {
+        Sfx.play("reward");
+        this.sparks.explode(34, out.x, out.y);
+        const flash = s.add.circle(out.x, out.y, 50, 16777215, 0.9);
+        this.views.gemas.add(flash);
+        s.tweens.add({ targets: flash, scale: 2.4, alpha: 0, duration: 380, onComplete: () => flash.destroy() });
+        s.tweens.add({ targets: out, scale: out.scale * 1.35, duration: 160, yoyo: true, ease: "Quad.easeOut" });
+        this.showStamp(n > 1 ? STR.gemStampMany(n) : STR.gemStamp(g.lvl + 1), "#ffe27a", true);
+        this.room.cheer();
+        if (gemCount(key) < 3 && gemCount(gemKey(g.type, g.lvl + 1)) > 0) this.gemSel = gemKey(g.type, g.lvl + 1);
+        this.onGemMerged?.();
+      }
+      s.time.delayedCall(380, () => {
+        this.busy = false;
+        this.refresh();
+      });
+    });
   }
   refreshGems() {
     const stacks = gemStacks();
-    const pages = Math.max(1, Math.ceil(stacks.length / ROWS));
+    const per = GEM_COLS * GEM_ROWS;
+    const pages = Math.max(1, Math.ceil(stacks.length / per));
     this.gemPage = Math.min(this.gemPage, pages - 1);
-    this.gemPager.t.setText(`${this.gemPage + 1}/${pages}`);
-    this.gemPager.items.forEach((o) => o.setVisible(pages > 1));
-    this.gemsEmpty.setVisible(stacks.length === 0);
-    const slice = stacks.slice(this.gemPage * ROWS, (this.gemPage + 1) * ROWS);
-    this.gemRows.forEach((r, i) => {
-      const g = slice[i] || null;
-      r.key = g ? g.key : null;
-      [r.bg, r.icon, r.name, r.eff, r.count, r.one, r.all].forEach((o) => o.setVisible(!!g));
-      if (!g) return;
-      r.icon.setTexture(`gem_${g.type}`);
-      r.name.setText(gemLabel(g.key));
-      r.eff.setText(gemEffect(g.key));
-      const maxed = g.lvl >= BALANCE.gems.maxLevel;
-      const m = mergeMineral(g.lvl);
-      const ore = WORLDS[m.world].mineral.name;
-      r.count.setText(maxed ? `x${g.n}` : STR.gemCountOre(g.n, ore, fmt(economy.minerals[m.world])));
-      fit(r.count, 300);
-      r.one.setLabel(maxed ? STR.gemMax : STR.gemMerge(fmt(mergeCost(g.lvl)), m.n, ore)).setEnabled(canMerge(g.key));
-      r.all.setEnabled(canMerge(g.key));
+    if (!this.gemSel || gemCount(this.gemSel) <= 0) {
+      const ready = stacks.find((g2) => canMerge(g2.key));
+      this.gemSel = (ready || stacks[0])?.key || null;
+    }
+    const slice = stacks.slice(this.gemPage * per, (this.gemPage + 1) * per);
+    this.gemTiles.forEach((t, i) => {
+      const g2 = slice[i] || null;
+      t.key = g2 ? g2.key : null;
+      [t.bg, t.icon, t.lvl, t.n].forEach((o) => o.setVisible(!!g2));
+      t.dot.setVisible(!!g2 && canMerge(g2.key));
+      if (!g2) return;
+      t.icon.setTexture(`gem_${g2.type}`).setDisplaySize(56, 56);
+      t.lvl.setText(STR.gemLvlShort(g2.lvl));
+      t.n.setText(`x${g2.n}`).setColor(g2.n >= 3 ? GREEN : TXT.main);
+      const on = g2.key === this.gemSel;
+      t.bg.setStrokeStyle(on ? 5 : 3, on ? COL.gold : g2.n >= 3 ? 6279242 : COL.border);
     });
+    [this.gPrev, this.gNext].forEach((b) => b.setVisible(pages > 1));
+    this.gPage.setText(pages > 1 ? `${this.gemPage + 1}/${pages}` : "");
+    const key = this.gemSel;
+    const g = key && parseGem(key);
+    const stageParts = [...this.gIn.flatMap((c) => [c.sock, c.gem]), this.gArrow, this.gOutGlow, this.gOutSock, this.gOut, this.gOutLvl];
+    stageParts.forEach((o) => o.setVisible(!!g));
+    [this.gTitle, this.gEff, this.gHave].forEach((o) => o.setVisible(!!g));
+    this.gGold.setVisible(!!g);
+    this.gOre.setVisible(!!g);
+    this.gEmpty.setVisible(!g);
+    if (!g) {
+      this.gemBtn.setEnabled(false);
+      this.gemAllBtn.setEnabled(false);
+      return;
+    }
+    const have = gemCount(key);
+    const maxed = g.lvl >= BALANCE.gems.maxLevel;
+    const tex = `gem_${g.type}`;
+    this.gIn.forEach((c, k) => {
+      c.gem.setTexture(tex).setDisplaySize(58, 58).setAlpha(k < have ? 1 : 0.18);
+      c.sock.setAlpha(k < have ? 1 : 0.6);
+    });
+    this.gOut.setTexture(tex).setDisplaySize(78, 78).setAlpha(maxed ? 0.4 : 1);
+    this.gOutGlow.setFillStyle(GEMS[g.type].color, 0.35);
+    this.gOutLvl.setText(maxed ? "MAX" : STR.gemLvlShort(g.lvl + 1));
+    this.gTitle.setText(maxed ? gemLabel(key) : STR.gemTitleStep(GEMS[g.type].name, g.lvl, g.lvl + 1)).setColor(hex(GEMS[g.type].light));
+    fit(this.gTitle, W2 - 96);
+    fit(this.gEff.setText(maxed ? gemEffect(key) : `${gemEffect(key)}  \u279C  ${gemEffect(gemKey(g.type, g.lvl + 1))}`), W2 - 96);
+    this.gHave.setText(STR.gemHaveLine(have, Math.floor(have / 3))).setColor(have >= 3 ? GREEN : TXT.dim);
+    if (maxed) {
+      this.gGold.setVisible(false);
+      this.gOre.setVisible(false);
+    } else {
+      const c = mergeCost(g.lvl);
+      const m = mergeMineral(g.lvl);
+      const hv = economy.minerals[m.world];
+      this.gGold.set("coin", fmt(c), economy.gold >= c);
+      this.gOre.set(`ore_${m.world}`, `${m.n} / ${fmt(hv)} ${WORLDS[m.world].mineral.name}`, hv >= m.n);
+      fit(this.gOre.t, W2 - 300 - 60);
+    }
+    const ok = canMerge(key) && !this.busy;
+    this.gemBtn.setLabel(maxed ? STR.gemMax : STR.gemFuseBtn).setEnabled(ok);
+    this.gemAllBtn.setEnabled(ok);
   }
   // ---------- Altar (subir raridade) ----------
-  buildAltar(s, onCombined) {
+  buildAltar(s) {
     const v = this.views.camara = s.add.container(0, 0);
     this.add(v);
     this.altarPage = 0;
-    this.altarEmpty = txt(s, W2 / 2, BODY_Y + 180, STR.altarEmpty, 21, TXT.dim).setOrigin(0.5).setAlign("center").setWordWrapWidth(W2 - 120);
-    v.add(this.altarEmpty);
-    this.altarRows = [];
-    for (let i = 0; i < ROWS; i++) {
-      const y = BODY_Y + 6 + i * ROW_H2;
-      const bg = card(s, 24, y, W2 - 48, ROW_H2 - 8);
-      const icon = s.add.image(68, y + 42, "item_ring_0").setScale(5);
-      const name = txt(s, 112, y + 26, "", 19, TXT.main).setOrigin(0, 0.5);
-      const have = txt(s, 112, y + 58, "", 16, TXT.dim).setOrigin(0, 0.5);
-      const row = { bg, icon, name, have, rec: null };
-      row.btn = new Button(s, 590, y + 42, 196, 62, "", () => this.doCombine(row.rec, onCombined), {
-        fontSize: 17,
-        color: COL.royal,
-        border: COL.royalBorder,
-        onDisabledClick: () => s.toast.show(STR.altarNeed, 2e3)
+    this.recSel = null;
+    this.aRing = s.add.circle(STAGE.x, STAGE.y - 6, 112, 0, 0).setStrokeStyle(4, 13145642, 0.8);
+    this.aBeam = s.add.rectangle(STAGE.x, STAGE.y - 160, 120, 320, 16777215, 0).setOrigin(0.5, 0.5);
+    this.aGlow = s.add.circle(STAGE.x, STAGE.y - 6, 56, 16777215, 0.3);
+    this.aOut = s.add.image(STAGE.x, STAGE.y - 6, "item_ring_1").setDisplaySize(96, 96);
+    v.add([this.aRing, this.aBeam, this.aGlow, this.aOut]);
+    s.tweens.add({ targets: this.aGlow, scale: 1.22, alpha: 0.1, duration: 1e3, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+    this.aSlots = [0, 1, 2, 3, 4].map(() => {
+      const ring = s.add.circle(0, 0, 32, 1182238, 0.85).setStrokeStyle(3, 13145642);
+      const icon = s.add.image(0, 0, "item_ring_0").setDisplaySize(50, 50);
+      v.add([ring, icon]);
+      return { ring, icon };
+    });
+    const y0 = BODY_Y;
+    this.box(s, v, 24, y0, W2 - 48, 150, COL.gold);
+    this.aTitle = txt(s, 48, y0 + 32, "", 22, TXT.main, true).setOrigin(0, 0.5).setStroke(STROKE, 4);
+    this.aSub = txt(s, 48, y0 + 68, "", 16, TXT.dim, true).setOrigin(0, 0.5);
+    this.aBarBg = s.add.rectangle(48, y0 + 108, W2 - 96 - 120, 18, 2758720).setOrigin(0, 0.5).setStrokeStyle(2, 13145642);
+    this.aBar = s.add.rectangle(50, y0 + 108, 10, 14, 6279242).setOrigin(0, 0.5);
+    this.aCount = txt(s, W2 - 48, y0 + 108, "", 20, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE, 4);
+    this.aEmpty = txt(s, W2 / 2, y0 + 76, STR.altarEmpty, 20, TXT.dim).setOrigin(0.5).setAlign("center").setWordWrapWidth(W2 - 120);
+    v.add([this.aTitle, this.aSub, this.aBarBg, this.aBar, this.aCount, this.aEmpty]);
+    this.altarBtn = new Button(s, W2 / 2, y0 + 206, W2 - 100, 88, "", () => this.doCombine(), {
+      fontSize: 28,
+      onDisabledClick: () => s.toast.show(STR.altarNeed, 2200)
+    });
+    v.add(this.altarBtn);
+    const gy = y0 + 278;
+    v.add(txt(s, 30, gy, STR.altarRecipes, 19, TXT.gold, true).setOrigin(0, 0.5).setStroke(STROKE, 4));
+    this.aPage = txt(s, W2 - 30, gy, "", 16, TXT.dim, true).setOrigin(1, 0.5);
+    v.add(this.aPage);
+    const cw = (W2 - 48 - 2 * 12) / REC_COLS, ch = 116;
+    this.recTiles = [];
+    for (let i = 0; i < REC_COLS * REC_ROWS; i++) {
+      const x = 24 + i % REC_COLS * (cw + 12), y = gy + 24 + Math.floor(i / REC_COLS) * (ch + 12);
+      const bg = card(s, x, y, cw, ch, COL.border, 1182238);
+      const icon = s.add.image(x + 42, y + 46, "item_ring_1").setDisplaySize(62, 62);
+      const name = txt(s, x + 82, y + 30, "", 16, TXT.main, true).setOrigin(0, 0.5);
+      const to = txt(s, x + 82, y + 56, "", 14, TXT.dim, true).setOrigin(0, 0.5);
+      const barBg = s.add.rectangle(x + 14, y + ch - 20, cw - 28, 12, 2758720).setOrigin(0, 0.5);
+      const bar = s.add.rectangle(x + 14, y + ch - 20, 10, 12, 6279242).setOrigin(0, 0.5);
+      const n = txt(s, x + cw - 12, y + 84, "", 14, TXT.main, true).setOrigin(1, 0.5);
+      bg.setInteractive({ useHandCursor: true });
+      const t = { bg, icon, name, to, barBg, bar, n, rec: null, w: cw - 28 };
+      bg.on("pointerup", () => {
+        if (t.rec && !this.busy) {
+          Sfx.play("click");
+          this.recSel = recKey(t.rec);
+          this.refresh();
+        }
       });
-      v.add([bg, icon, name, have, row.btn]);
-      this.altarRows.push(row);
+      v.add([bg, icon, name, to, barBg, bar, n]);
+      this.recTiles.push(t);
     }
-    this.altarPager = this.pager(s, v, BODY_Y + ROWS * ROW_H2 + 30, (d) => this.turnAltar(d));
+    const py = gy + 24 + REC_ROWS * (ch + 12) + 22;
+    this.aPrev = new Button(s, W2 / 2 - 80, py, 120, 44, "\u25C0", () => this.turnAltar(-1), { fontSize: 22, color: COL.card, border: COL.border });
+    this.aNext = new Button(s, W2 / 2 + 80, py, 120, 44, "\u25B6", () => this.turnAltar(1), { fontSize: 22, color: COL.card, border: COL.border });
+    v.add([this.aPrev, this.aNext]);
   }
   onField() {
     return new Set(this.scene.battle.field.keys());
   }
   turnAltar(d) {
-    const pages = Math.max(1, Math.ceil(recipes(this.onField()).length / ROWS));
+    if (this.busy) return;
+    const pages = Math.max(1, Math.ceil(recipes(this.onField()).length / (REC_COLS * REC_ROWS)));
     this.altarPage = Phaser.Math.Wrap(this.altarPage + d, 0, pages);
     this.refresh();
   }
-  doCombine(rec, cb) {
-    if (!rec) return;
-    const r = combine(rec, this.onField());
-    if (r) {
-      this.room.cheer();
-      cb?.(r);
-    }
-    this.refresh();
+  selectedRecipe(list) {
+    return list.find((r) => recKey(r) === this.recSel) || null;
   }
-  refreshAltar() {
-    const list = recipes(this.onField());
-    const pages = Math.max(1, Math.ceil(list.length / ROWS));
-    this.altarPage = Math.min(this.altarPage, pages - 1);
-    this.altarPager.t.setText(`${this.altarPage + 1}/${pages}`);
-    this.altarPager.items.forEach((o) => o.setVisible(pages > 1));
-    this.altarEmpty.setVisible(list.length === 0);
-    const slice = list.slice(this.altarPage * ROWS, (this.altarPage + 1) * ROWS);
+  doCombine() {
     const field = this.onField();
-    this.altarRows.forEach((r, i) => {
-      const rec = slice[i] || null;
-      r.rec = rec;
-      [r.bg, r.icon, r.name, r.have, r.btn].forEach((o) => o.setVisible(!!rec));
-      if (!rec) return;
-      const from = RARITY_NAMES[rec.rarity];
-      const to = RARITY_NAMES[rec.rarity + 1];
-      if (rec.kind === "item") {
-        r.icon.setTexture(`item_${rec.slot}_${rec.rarity + 1}`).setScale(5);
-        fit(r.name.setText(STR.altarItem(rec.need, slotById(rec.slot).name, from, to)), 360);
-      } else {
-        r.icon.setTexture("ui_heroes").setScale(3);
-        fit(r.name.setText(STR.altarHero(rec.need, from, to)), 360);
+    const rec = this.selectedRecipe(recipes(field));
+    if (!rec || this.busy || !canCombine(rec, field)) return;
+    const s = this.scene;
+    this.busy = true;
+    this.altarBtn.setEnabled(false);
+    const col = RARITY_COLORS[rec.rarity + 1];
+    this.aSlots.forEach((c, k) => {
+      if (!c.icon.visible) return;
+      const ghost = s.add.image(c.icon.x, c.icon.y, c.icon.texture.key).setDisplaySize(50, 50);
+      this.views.camara.add(ghost);
+      s.tweens.add({ targets: ghost, x: this.aOut.x, y: this.aOut.y, alpha: 0.2, delay: k * 60, duration: 380, ease: "Cubic.easeIn", onComplete: () => ghost.destroy() });
+    });
+    this.aBeam.setFillStyle(col, 0);
+    s.tweens.add({ targets: this.aBeam, fillAlpha: 0.55, duration: 300, delay: 380, yoyo: true, hold: 220 });
+    s.time.delayedCall(640, () => {
+      const r = combine(rec, field);
+      if (r) {
+        Sfx.play("fanfare");
+        this.sparks.explode(40, this.aOut.x, this.aOut.y);
+        this.showStamp(STR.altarStamp(RARITY_NAMES[rec.rarity + 1]), RARITY_TEXT[rec.rarity + 1], true);
+        this.room.cheer();
       }
-      r.name.setColor(RARITY_TEXT[rec.rarity + 1]);
-      const ready = rec.have >= rec.need;
-      r.have.setText(STR.altarHave(Math.min(rec.have, rec.need), rec.need)).setColor(ready ? TXT.good : TXT.dim);
-      r.bg.setStrokeStyle(3, ready ? RARITY_COLORS[rec.rarity + 1] : COL.border);
-      r.btn.setLabel(STR.altarBtn(fmt(rec.cost))).setEnabled(canCombine(rec, field));
+      s.time.delayedCall(700, () => {
+        this.busy = false;
+        this.refresh();
+        if (r) this.onCombined?.(r);
+      });
     });
   }
+  refreshAltar() {
+    const field = this.onField();
+    const list = recipes(field);
+    const per = REC_COLS * REC_ROWS;
+    const pages = Math.max(1, Math.ceil(list.length / per));
+    this.altarPage = Math.min(this.altarPage, pages - 1);
+    if (!this.selectedRecipe(list)) this.recSel = list[0] ? recKey(list[0]) : null;
+    const slice = list.slice(this.altarPage * per, (this.altarPage + 1) * per);
+    this.recTiles.forEach((t, i) => {
+      const rec2 = slice[i] || null;
+      t.rec = rec2;
+      [t.bg, t.icon, t.name, t.to, t.barBg, t.bar, t.n].forEach((o) => o.setVisible(!!rec2));
+      if (!rec2) return;
+      t.icon.setTexture(recIcon(rec2, rec2.rarity + 1)).setDisplaySize(62, 62);
+      fit(t.name.setText(rec2.kind === "item" ? slotById(rec2.slot).name : STR.altarHeroShort).setColor(RARITY_TEXT[rec2.rarity + 1]), t.w - 70);
+      fit(t.to.setText(`${RARITY_NAMES[rec2.rarity]} \u279C ${RARITY_NAMES[rec2.rarity + 1]}`), t.w - 70);
+      const have2 = Math.min(rec2.have, rec2.need);
+      t.bar.width = Math.max(4, t.w * have2 / rec2.need);
+      t.bar.setFillStyle(rec2.have >= rec2.need ? 6279242 : 13145642);
+      t.n.setText(`${have2}/${rec2.need}`).setColor(rec2.have >= rec2.need ? GREEN : TXT.main);
+      const on = recKey(rec2) === this.recSel;
+      t.bg.setStrokeStyle(on ? 5 : 3, on ? COL.gold : rec2.have >= rec2.need ? RARITY_COLORS[rec2.rarity + 1] : COL.border);
+    });
+    [this.aPrev, this.aNext].forEach((b) => b.setVisible(pages > 1));
+    this.aPage.setText(pages > 1 ? `${this.altarPage + 1}/${pages}` : "");
+    const rec = this.selectedRecipe(list);
+    const stage = [this.aRing, this.aGlow, this.aOut, ...this.aSlots.flatMap((c) => [c.ring, c.icon])];
+    stage.forEach((o) => o.setVisible(!!rec));
+    [this.aTitle, this.aSub, this.aBarBg, this.aBar, this.aCount].forEach((o) => o.setVisible(!!rec));
+    this.aEmpty.setVisible(!rec);
+    if (!rec) {
+      this.altarBtn.setLabel(STR.altarBtnIdle).setEnabled(false);
+      return;
+    }
+    const n = rec.need;
+    this.aSlots.forEach((c, k) => {
+      const on = k < n;
+      c.ring.setVisible(on);
+      c.icon.setVisible(on);
+      if (!on) return;
+      const ang = -Math.PI / 2 + Math.PI * 2 * k / n;
+      const x = STAGE.x + Math.cos(ang) * 112, y = STAGE.y - 6 + Math.sin(ang) * 112;
+      c.ring.setPosition(x, y).setStrokeStyle(3, k < rec.have ? RARITY_COLORS[rec.rarity] : 4864602);
+      c.icon.setPosition(x, y).setTexture(recIcon(rec, rec.rarity)).setDisplaySize(50, 50).setAlpha(k < rec.have ? 1 : 0.22);
+    });
+    this.aOut.setTexture(recIcon(rec, rec.rarity + 1)).setDisplaySize(96, 96);
+    this.aGlow.setFillStyle(RARITY_COLORS[rec.rarity + 1], 0.35);
+    const from = RARITY_NAMES[rec.rarity], to = RARITY_NAMES[rec.rarity + 1];
+    fit(this.aTitle.setText(rec.kind === "item" ? STR.altarItem(rec.need, slotById(rec.slot).name, from, to) : STR.altarHero(rec.need, from, to)).setColor(RARITY_TEXT[rec.rarity + 1]), W2 - 96);
+    fit(this.aSub.setText(STR.altarSubShort), W2 - 96);
+    const have = Math.min(rec.have, rec.need);
+    this.aBar.width = Math.max(4, (W2 - 96 - 124) * have / rec.need);
+    this.aBar.setFillStyle(rec.have >= rec.need ? 6279242 : 13145642);
+    this.aCount.setText(`${have}/${rec.need}`).setColor(rec.have >= rec.need ? GREEN : TXT.main);
+    this.altarBtn.setLabel(STR.altarBtn(fmt(rec.cost))).setEnabled(canCombine(rec, field) && !this.busy);
+  }
   refresh() {
+    if (this.busy) return;
     for (const [id, c] of Object.entries(this.views)) c.setVisible(id === this.view);
     this.roomBtns.forEach((b) => {
       const on = b.viewId === this.view;
@@ -9462,6 +9814,11 @@ var RitualPanel = class extends Panel {
     else this.refreshAltar();
   }
 };
+var recKey = (r) => `${r.kind}:${r.slot || ""}:${r.rarity}`;
+function recIcon(rec, rarity) {
+  if (rec.kind !== "item") return "ui_heroes";
+  return itemIcon({ slot: rec.slot, rarity: Math.min(rarity, 4) });
+}
 
 // src/ui/compareText.js
 var CMP_COLOR = { better: "#7fe07a", empty: "#7fe07a", worse: "#ff6b5a", same: "#d8cce8", equipped: "#ffd86a" };
@@ -11589,7 +11946,7 @@ function collect(i) {
 // src/ui/ExpeditionPicker.js
 var W12 = BALANCE.screen.width;
 var PER_PAGE3 = 6;
-var ROW_H3 = 118;
+var ROW_H2 = 118;
 var ExpeditionPicker = class extends Modal {
   constructor(scene, onPick) {
     super(scene, 360);
@@ -11603,8 +11960,8 @@ var ExpeditionPicker = class extends Modal {
     this.add([this.panel, this.title, this.closeBtn, this.empty]);
     this.rows = [];
     for (let i = 0; i < PER_PAGE3; i++) {
-      const y = 250 + i * ROW_H3;
-      const bg = frame(s, 64, y, W12 - 128, ROW_H3 - 10, COL.card).setOrigin(0).setStrokeStyle(3, COL.border);
+      const y = 250 + i * ROW_H2;
+      const bg = frame(s, 64, y, W12 - 128, ROW_H2 - 10, COL.card).setOrigin(0).setStrokeStyle(3, COL.border);
       const portrait = s.add.sprite(104, y + 40, "hero0_down_0").setScale(3);
       const name = txt(s, 140, y + 24, "", 20, TXT.main).setOrigin(0, 0.5);
       const power = txt(s, 140, y + 50, "", 16, TXT.gold).setOrigin(0, 0.5);
@@ -12584,7 +12941,7 @@ var W15 = BALANCE.screen.width;
 var ART2 = ["bg", "banner", "podium", "medal_gold", "medal_silver", "medal_bronze", "crown", "row", "row_me", "footer"];
 var KEY3 = (n) => `rk_${n}`;
 var LIST_Y = 688;
-var ROW_H4 = 50;
+var ROW_H3 = 50;
 var LIST_N = 9;
 var POD = { y: 452, w: 600 };
 var BOARDS = [
@@ -12698,9 +13055,9 @@ var RankingPanel = class extends Panel {
     });
     this.rows = [];
     for (let i = 0; i < LIST_N; i++) {
-      const y = LIST_Y + i * ROW_H4 + ROW_H4 / 2;
-      const fr = slice(KEY3("row"), W15 / 2, y, 676, ROW_H4 - 4, 90);
-      const frMe = slice(KEY3("row_me"), W15 / 2, y, 700, (ROW_H4 - 4) * 197 / 143, 95).setVisible(false);
+      const y = LIST_Y + i * ROW_H3 + ROW_H3 / 2;
+      const fr = slice(KEY3("row"), W15 / 2, y, 676, ROW_H3 - 4, 90);
+      const frMe = slice(KEY3("row_me"), W15 / 2, y, 700, (ROW_H3 - 4) * 197 / 143, 95).setVisible(false);
       const pos = txt(s, 70, y, "", 22, "#ffe9a8", true).setOrigin(0.5).setStroke("#2a0c40", 4);
       const name = txt(s, 104, y, "", 21, TXT.main, true).setOrigin(0, 0.5).setStroke("#2a0c40", 4);
       const st = txt(s, 612, y, "", 20, TXT.gold, true).setOrigin(1, 0.5).setStroke("#2a0c40", 4);
@@ -12712,7 +13069,7 @@ var RankingPanel = class extends Panel {
       this.add([fr, frMe, pos, name, st, pw]);
       this.rows.push({ fr, frMe, pos, name, st, pw, y, badges: badgeSlot(s, this, 30) });
     }
-    const fy = LIST_Y + LIST_N * ROW_H4 + 46;
+    const fy = LIST_Y + LIST_N * ROW_H3 + 46;
     this.footer = slice(KEY3("footer"), W15 / 2, fy, 690, 84, 130);
     this.me = txt(s, W15 / 2, fy, "", 21, "#fff3c4", true).setOrigin(0.5).setStroke("#2a0c40", 5);
     this.msg = txt(s, W15 / 2, LIST_Y + 150, "", 24, "#e8d8ff").setOrigin(0.5).setAlign("center").setWordWrapWidth(W15 - 120).setStroke("#1a0830", 4);
@@ -13086,7 +13443,7 @@ var Dock = class {
 // src/ui/TeamPicker.js
 var W17 = BALANCE.screen.width;
 var PER_PAGE4 = 6;
-var ROW_H5 = 104;
+var ROW_H4 = 104;
 var LIST_Y2 = 420;
 var TeamPicker = class extends Modal {
   constructor(scene, { onDetail, onDone }) {
@@ -13127,8 +13484,8 @@ var TeamPicker = class extends Modal {
     this.add([this.listTitle, this.none]);
     this.rows = [];
     for (let i = 0; i < PER_PAGE4; i++) {
-      const y = LIST_Y2 + i * ROW_H5;
-      const bg = frame(s, 64, y, W17 - 128, ROW_H5 - 10, COL.card).setOrigin(0).setStrokeStyle(3, COL.border);
+      const y = LIST_Y2 + i * ROW_H4;
+      const bg = frame(s, 64, y, W17 - 128, ROW_H4 - 10, COL.card).setOrigin(0).setStrokeStyle(3, COL.border);
       const portrait = s.add.sprite(108, y + 46, "hero0_down_0").setScale(2.7);
       const name = txt(s, 150, y + 26, "", 20, TXT.main, true).setOrigin(0, 0.5);
       const info = txt(s, 150, y + 52, "", 15, TXT.dim).setOrigin(0, 0.5);
@@ -13222,8 +13579,8 @@ var TeamPicker = class extends Modal {
 // src/ui/HeroesPanel.js
 var W18 = BALANCE.screen.width;
 var LIST_Y3 = 400;
-var ROW_H6 = 104;
-var PER_PAGE5 = Math.max(5, Math.floor((BALANCE.layout.tabsY - BALANCE.layout.arenaY - LIST_Y3 - 20) / ROW_H6));
+var ROW_H5 = 104;
+var PER_PAGE5 = Math.max(5, Math.floor((BALANCE.layout.tabsY - BALANCE.layout.arenaY - LIST_Y3 - 20) / ROW_H5));
 var HeroesPanel = class extends Panel {
   constructor(scene, { onClose, onSummon, onBuyCage, onBuyPower, onHero }) {
     super(scene, STR.heroesTitle, onClose);
@@ -13259,8 +13616,8 @@ var HeroesPanel = class extends Panel {
     this.add([this.rosterTitle, this.pageText, this.prevBtn, this.nextBtn]);
     this.rows = [];
     for (let i = 0; i < PER_PAGE5; i++) {
-      const y = LIST_Y3 + i * ROW_H6;
-      const bg = card(scene, 24, y, W18 - 48, ROW_H6 - 8);
+      const y = LIST_Y3 + i * ROW_H5;
+      const bg = card(scene, 24, y, W18 - 48, ROW_H5 - 8);
       const portrait = scene.add.sprite(76, y + 46, "hero0_down_0").setScale(3);
       const role = scene.add.image(100, y + 72, "role_attacker").setScale(3.4);
       const name = txt(scene, 128, y + 22, "", 22, TXT.main, true).setOrigin(0, 0.5);
@@ -13687,7 +14044,7 @@ var HousePanel = class extends Panel {
 // src/ui/ItemPicker.js
 var W20 = BALANCE.screen.width;
 var PER_PAGE6 = 6;
-var ROW_H7 = 106;
+var ROW_H6 = 106;
 var LIST_Y4 = 330;
 var ItemPicker = class extends Modal {
   constructor(scene, onChanged) {
@@ -13713,8 +14070,8 @@ var ItemPicker = class extends Modal {
     this.add([this.panel, this.title, this.closeBtn, this.currentText, this.removeBtn, this.empty]);
     this.rows = [];
     for (let i = 0; i < PER_PAGE6; i++) {
-      const y = LIST_Y4 + i * ROW_H7;
-      const bg = frame(s, 64, y - 46, W20 - 128, ROW_H7 - 10, COL.card).setOrigin(0).setStrokeStyle(3, COL.border);
+      const y = LIST_Y4 + i * ROW_H6;
+      const bg = frame(s, 64, y - 46, W20 - 128, ROW_H6 - 10, COL.card).setOrigin(0).setStrokeStyle(3, COL.border);
       const back = rarityBack(s, 112, y + 4, 92);
       const icon = s.add.image(112, y + 4, "item_ring_0").setScale(5);
       const name = txt(s, 160, y - 20, "", 22, TXT.main).setOrigin(0, 0.5);
@@ -13796,7 +14153,7 @@ var ItemPicker = class extends Modal {
 // src/ui/GemPicker.js
 var W21 = BALANCE.screen.width;
 var PER_PAGE7 = 7;
-var ROW_H8 = 96;
+var ROW_H7 = 96;
 var GemPicker = class extends Modal {
   constructor(scene, onChanged) {
     super(scene, 360);
@@ -13817,8 +14174,8 @@ var GemPicker = class extends Modal {
     this.add([this.panel, this.title, this.closeBtn, this.current, this.removeBtn, this.empty]);
     this.rows = [];
     for (let i = 0; i < PER_PAGE7; i++) {
-      const y = 300 + i * ROW_H8;
-      const bg = frame(s, 64, y, W21 - 128, ROW_H8 - 8, COL.card).setOrigin(0).setStrokeStyle(3, COL.border);
+      const y = 300 + i * ROW_H7;
+      const bg = frame(s, 64, y, W21 - 128, ROW_H7 - 8, COL.card).setOrigin(0).setStrokeStyle(3, COL.border);
       const icon = s.add.image(108, y + 44, "gem_ruby").setScale(6);
       const name = txt(s, 150, y + 26, "", 22, TXT.main).setOrigin(0, 0.5);
       const eff = txt(s, 150, y + 58, "", 18, TXT.gold).setOrigin(0, 0.5);
@@ -14435,7 +14792,7 @@ var ART_X = 40;
 var ART_Y = 135;
 var at = (px, py) => [ART_X + px / 2, ART_Y + py / 2];
 var L5 = SEASON_LAYOUT;
-var ROW_H9 = 92;
+var ROW_H8 = 92;
 var CELL_W = 200;
 var CELL_H = 82;
 var KIND2 = [
@@ -14512,7 +14869,7 @@ var SeasonPassModal = class extends Modal {
     this.rows = [];
     const n = BALANCE.seasonPass.levels;
     for (let i = 0; i < n; i++) {
-      const y = this.well.y + ROW_H9 / 2 + 4 + i * ROW_H9;
+      const y = this.well.y + ROW_H8 / 2 + 4 + i * ROW_H8;
       const row = { y };
       for (const t of ["free", "elite"]) {
         const def = BALANCE.seasonPass[t][i];
@@ -14534,7 +14891,7 @@ var SeasonPassModal = class extends Modal {
       this.track.add([row.medal, row.num]);
       this.rows.push(row);
     }
-    this.contentH = n * ROW_H9 + 8;
+    this.contentH = n * ROW_H8 + 8;
     const mg = s.make.graphics({ x: 0, y: BALANCE.layout.modalDY || 0 }, false);
     mg.fillStyle(16777215).fillRoundedRect(this.well.x, this.well.y, this.well.w, this.well.h, 14);
     this.track.setMask(mg.createGeometryMask());
@@ -14617,11 +14974,11 @@ var SeasonPassModal = class extends Modal {
         break;
       }
     }
-    this.setScroll(Math.max(0, i - 1) * ROW_H9);
+    this.setScroll(Math.max(0, i - 1) * ROW_H8);
   }
   tapAt(px, py) {
     const ly = py - this.y - this.well.y + this.scroll - 4;
-    const i = Math.floor(ly / ROW_H9);
+    const i = Math.floor(ly / ROW_H8);
     if (i < 0 || i >= this.rows.length) return;
     const row = this.rows[i];
     let t = null;
@@ -14988,7 +15345,7 @@ var BTN_Y = BOTTOM - 116;
 var ART5 = ["window", "gem_side", "title", "row", "box", "divider", "chip", "chip_sel", "preview", "arrow"];
 var KW = 1.15;
 var KEY4 = (n) => `bag_${n}`;
-var STROKE = "#1a0830";
+var STROKE2 = "#1a0830";
 var hexText = (c) => `#${c.toString(16).padStart(6, "0")}`;
 function bagTodo() {
   const ore = WORLDS.map(() => false);
@@ -15049,7 +15406,7 @@ var ResourcesModal = class extends Modal {
     const gr = s.add.image(WX + WW2 + 2, mid, KEY4("gem_side")).setOrigin(1, 0.5).setScale(KW).setFlipX(true);
     const rib = s.add.image(W27 / 2, TOP2 + 6, KEY4("title")).setScale(0.74);
     this.title = s.add.text(W27 / 2, TOP2 + 6 + 5, "", { fontFamily: TITLE_FONT, fontSize: fs(32), color: "#fff3c4" }).setOrigin(0.5).setStroke("#2a0c40", 7);
-    this.sub = txt(s, W27 / 2, TOP2 + 122, "", 16, "#e8dcff").setOrigin(0.5).setAlign("center").setWordWrapWidth(IW2 - 10).setStroke(STROKE, 3);
+    this.sub = txt(s, W27 / 2, TOP2 + 122, "", 16, "#e8dcff").setOrigin(0.5).setAlign("center").setWordWrapWidth(IW2 - 10).setStroke(STROKE2, 3);
     this.add([win, gl, gr, rib, this.title, this.sub]);
     this.buildBag(s);
     this.buildTrade(s);
@@ -15064,10 +15421,10 @@ var ResourcesModal = class extends Modal {
       const bg = nine2(s, KEY4("row"), IX2, y, IW2, RH, 135, 45, 0, 0, k);
       const glow = s.add.circle(IX2 + 45, y + RH / 2, 30, 16765024, 0.25);
       const icon = s.add.image(IX2 + 45, y + RH / 2, `ore_${i}`).setDisplaySize(46, 46);
-      const name = txt(s, IX2 + 100, y + RH / 2 - 11, wd.mineral.name, 19, hexText(wd.mineral.light), true).setOrigin(0, 0.5).setStroke(STROKE, 4);
+      const name = txt(s, IX2 + 100, y + RH / 2 - 11, wd.mineral.name, 19, hexText(wd.mineral.light), true).setOrigin(0, 0.5).setStroke(STROKE2, 4);
       const where = txt(s, IX2 + 100, y + RH / 2 + 13, STR.bagOreWhere(i + 1, wd.name), 11, "#cdb8ec").setOrigin(0, 0.5);
       fit(where, 250);
-      const count = txt(s, IX2 + IW2 - 132, y + RH / 2, "0", 25, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE, 4);
+      const count = txt(s, IX2 + IW2 - 132, y + RH / 2, "0", 25, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE2, 4);
       const use = this.useTag(s, IX2 + IW2 - 82, y + RH / 2, STR.bagUse.ore);
       this.tap(bg, () => this.go("ore"));
       const dot = this.dot(s, IX2 + 68, y + 16);
@@ -15088,9 +15445,9 @@ var ResourcesModal = class extends Modal {
       const x = IX2 + i % 2 * (BW + 14), y = dy + 44 + Math.floor(i / 2) * (BH + 12);
       const bg = nine2(s, KEY4("box"), x, y, BW, BH, 125, 40, 0, 0, kb);
       const img = s.add.image(x + 36, y + BH / 2, icon).setScale(sc);
-      const lab = txt(s, x + 76, y + BH / 2, label, 16, "#e8dcff", true).setOrigin(0, 0.5).setStroke(STROKE, 3);
-      const val = txt(s, x + BW - 58, y + BH / 2, "0", 21, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE, 4);
-      const arrow = txt(s, x + BW - 38, y + BH / 2 - 1, "\u203A", 28, TXT.gold, true).setOrigin(0.5).setStroke(STROKE, 4);
+      const lab = txt(s, x + 76, y + BH / 2, label, 16, "#e8dcff", true).setOrigin(0, 0.5).setStroke(STROKE2, 3);
+      const val = txt(s, x + BW - 58, y + BH / 2, "0", 21, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE2, 4);
+      const arrow = txt(s, x + BW - 38, y + BH / 2 - 1, "\u203A", 28, TXT.gold, true).setOrigin(0.5).setStroke(STROKE2, 4);
       this.tap(bg, () => this.go(kind));
       const dot = this.dot(s, x + 58, y + 14);
       v.add([bg, img, lab, val, arrow, dot]);
@@ -15110,7 +15467,7 @@ var ResourcesModal = class extends Modal {
   }
   // Etiqueta "Forja ›" na ponta da linha: mostra para onde o toque leva.
   useTag(s, x, y, label) {
-    const t = txt(s, x, y, `${label} \u203A`, 15, TXT.gold, true).setOrigin(0.5).setStroke(STROKE, 4);
+    const t = txt(s, x, y, `${label} \u203A`, 15, TXT.gold, true).setOrigin(0.5).setStroke(STROKE2, 4);
     return [t];
   }
   tap(obj, fn) {
@@ -15162,21 +15519,21 @@ var ResourcesModal = class extends Modal {
       const sel = s.add.image(x, y, KEY4("chip_sel")).setDisplaySize(CW * 374 / 312, CH2 * 367 / 299).setVisible(false);
       const bg = s.add.image(x, y, KEY4("chip")).setDisplaySize(CW, CH2).setInteractive({ useHandCursor: true });
       const icon = s.add.image(x, y - 22, `ore_${i}`).setDisplaySize(42, 42);
-      const name = txt(s, x, y + 12, wd.mineral.name, 13, hexText(wd.mineral.light), true).setOrigin(0.5).setStroke(STROKE, 3);
+      const name = txt(s, x, y + 12, wd.mineral.name, 13, hexText(wd.mineral.light), true).setOrigin(0.5).setStroke(STROKE2, 3);
       fit(name, CW - 26);
-      const count = txt(s, x, y + 32, "0", 15, TXT.main, true).setOrigin(0.5).setStroke(STROKE, 3);
+      const count = txt(s, x, y + 32, "0", 15, TXT.main, true).setOrigin(0.5).setStroke(STROKE2, 3);
       bg.on("pointerup", () => this.pick(side, i));
       v.add([sel, bg, icon, name, count]);
       return { bg, sel, count };
     });
-    v.add(txt(s, IX2 + 6, TOP2 + 170, STR.tradeGive, 20, TXT.gold, true).setOrigin(0, 0.5).setStroke(STROKE, 4));
+    v.add(txt(s, IX2 + 6, TOP2 + 170, STR.tradeGive, 20, TXT.gold, true).setOrigin(0, 0.5).setStroke(STROKE2, 4));
     this.giveChips = chips(TOP2 + 252, "from");
-    v.add(txt(s, IX2 + 6, TOP2 + 346, STR.tradeGet, 20, TXT.gold, true).setOrigin(0, 0.5).setStroke(STROKE, 4));
+    v.add(txt(s, IX2 + 6, TOP2 + 346, STR.tradeGet, 20, TXT.gold, true).setOrigin(0, 0.5).setStroke(STROKE2, 4));
     this.getChips = chips(TOP2 + 428, "to");
     const ay = TOP2 + 540;
     const small = { fontSize: 20, color: COL.card, border: COL.border };
     const minus = new Button(s, IX2 + 40, ay, 80, 60, "\u2212", () => this.step(-1), { ...small, fontSize: 30 });
-    this.lotText = txt(s, IX2 + 128, ay, "", 24, TXT.main, true).setOrigin(0.5).setStroke(STROKE, 4);
+    this.lotText = txt(s, IX2 + 128, ay, "", 24, TXT.main, true).setOrigin(0.5).setStroke(STROKE2, 4);
     const plus = new Button(s, IX2 + 216, ay, 80, 60, "+", () => this.step(1), { ...small, fontSize: 30 });
     const ten = new Button(s, IX2 + 322, ay, 110, 60, "\xD710", () => this.step(10), small);
     const max = new Button(s, IX2 + IW2 - 58, ay, 116, 60, STR.tradeMax, () => {
@@ -15188,10 +15545,10 @@ var ResourcesModal = class extends Modal {
     v.add(nine2(s, KEY4("preview"), IX2, py, IW2, PH, 80, 80, 0, 0, kp));
     v.add(s.add.image(W27 / 2, py + PH / 2, KEY4("arrow")).setScale(0.55));
     this.giveIcon = s.add.image(IX2 + 76, py + PH / 2, "ore_0").setDisplaySize(42, 42);
-    this.giveText = txt(s, IX2 + 106, py + PH / 2, "", 26, TXT.main, true).setOrigin(0, 0.5).setStroke(STROKE, 4);
+    this.giveText = txt(s, IX2 + 106, py + PH / 2, "", 26, TXT.main, true).setOrigin(0, 0.5).setStroke(STROKE2, 4);
     this.getIcon = s.add.image(W27 / 2 + 60, py + PH / 2, "ore_1").setDisplaySize(42, 42);
-    this.getText = txt(s, W27 / 2 + 90, py + PH / 2, "", 26, "#9fe8a0", true).setOrigin(0, 0.5).setStroke(STROKE, 4);
-    this.tradeNote = txt(s, W27 / 2, py + PH + 26, "", 16, "#cdb8ec").setOrigin(0.5).setAlign("center").setWordWrapWidth(IW2).setStroke(STROKE, 3);
+    this.getText = txt(s, W27 / 2 + 90, py + PH / 2, "", 26, "#9fe8a0", true).setOrigin(0, 0.5).setStroke(STROKE2, 4);
+    this.tradeNote = txt(s, W27 / 2, py + PH + 26, "", 16, "#cdb8ec").setOrigin(0.5).setAlign("center").setWordWrapWidth(IW2).setStroke(STROKE2, 3);
     v.add([this.giveIcon, this.giveText, this.getIcon, this.getText, this.tradeNote]);
     this.doBtn = new Button(s, W27 / 2 - 100, BTN_Y, 270, 70, STR.tradeDo, () => this.doTrade(), {
       fontSize: 24,
@@ -16915,12 +17272,12 @@ ${STR.colossusNext(fmt(nextTier))}`;
   }
   // ---------- Grandes anúncios (chefe, mundo novo, perfeito) ----------
   showBigBanner(title, sub, color = 15251530, { y = L6.arenaY + L6.arenaH * 0.42, hold = 1500 } = {}) {
-    const hex = "#" + color.toString(16).padStart(6, "0");
+    const hex2 = "#" + color.toString(16).padStart(6, "0");
     const c = this.add.container(0, y).setDepth(210);
     const band = this.add.rectangle(W28 / 2, 0, W28, 150, 919318, 0.88);
     const lineT = this.add.rectangle(W28 / 2, -75, W28, 6, color);
     const lineB = this.add.rectangle(W28 / 2, 75, W28, 6, color);
-    const t = txt(this, W28 / 2, sub ? -16 : 0, title, 58, hex, true).setOrigin(0.5).setStroke("#0e0716", 10);
+    const t = txt(this, W28 / 2, sub ? -16 : 0, title, 58, hex2, true).setOrigin(0.5).setStroke("#0e0716", 10);
     fit(t, W28 - 60);
     const parts = [band, lineT, lineB, t];
     if (sub) parts.push(fit(txt(this, W28 / 2, 40, sub, 24, TXT.main, true).setOrigin(0.5), W28 - 80));
