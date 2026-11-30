@@ -4557,17 +4557,9 @@ var BombSystem = class {
     const crit = Math.random() < bomb.critChance;
     const mult = crit ? 1 + bomb.critDamage : 1;
     const hit = grid.cross(bomb.x, bomb.y, bomb.range, bomb.pierce);
-    const keyOf = (t) => `${t.x},${t.y}`;
-    const set = new Set(hit.tiles.map(keyOf));
     hit.tiles.forEach((t) => {
-      const dx = Math.sign(t.x - bomb.x), dy = Math.sign(t.y - bomb.y);
-      if (!dx && !dy) {
-        this.showBoom(t.x, t.y, crit, "center", 0);
-        return;
-      }
-      const end = !set.has(`${t.x + dx},${t.y + dy}`);
-      const angle = dx > 0 ? 0 : dx < 0 ? 180 : dy > 0 ? 90 : -90;
-      this.showBoom(t.x, t.y, crit, end ? "tip" : "arm", end ? angle : dx ? 0 : 90);
+      const d = Math.abs(t.x - bomb.x) + Math.abs(t.y - bomb.y);
+      this.showBoom(t.x, t.y, crit, d, bomb.range);
     });
     hit.objects.forEach((o) => scene.damageObject(o, this.damageFor(bomb, o, mult), bomb.owner));
     hit.bombs.forEach((b) => scene.time.delayedCall(BALANCE.bomb.chainDelayMs, () => {
@@ -4579,7 +4571,7 @@ var BombSystem = class {
         const x = bomb.x + dx;
         const y = bomb.y + dy;
         if (!grid.inBounds(x, y) || grid.isPillar(x, y)) continue;
-        this.showBoom(x, y, false, "center", 0);
+        this.showBoom(x, y, false, 1, 2);
         const o = grid.objectAt(x, y);
         if (o) scene.damageObject(o, this.damageFor(bomb, o, mult) * 0.4, bomb.owner);
       }
@@ -4607,20 +4599,24 @@ var BombSystem = class {
     this.bombPool.killAndHide(bomb.sprite);
     bomb.sprite = null;
   }
-  // part: 'center' | 'arm' | 'tip' (explosão pintada; sem ela, a explosão antiga em pixel).
-  showBoom(x, y, crit, part = "center", angle = 0) {
-    const p = this.grid.toWorld(x, y);
+  // d = distância do centro (0 = onde estava a bomba); range = alcance da bomba.
+  showBoom(x, y, crit, d = 0, range = 1) {
     const painted = this.scene.anims.exists("boomp_center");
-    const s = this.boomPool.get(p.x, p.y, painted ? "boomp" : "boom_0");
-    if (!s) return;
-    const base = BALANCE.grid.spriteScale;
-    const k = painted ? (part === "center" ? 1.55 : 1.02) * (crit ? 1.15 : 1) : crit ? 1.25 : 1;
-    const along = painted ? { arm: 1.35, tip: 1.2 }[part] ?? 1 : 1;
-    s.setActive(true).setVisible(true).setScale(base * k * along, base * k).setAngle(painted ? angle : 0).setDepth(this.scene.depthFor(y, part === "center" ? 8.5 : 8));
-    if (crit) s.setTint(painted ? 16751242 : 16756896);
-    else s.clearTint();
-    s.play(painted ? `boomp_${part}` : "boom");
-    s.once("animationcomplete", () => this.boomPool.killAndHide(s));
+    const go = () => {
+      const p = this.grid.toWorld(x, y);
+      const s = this.boomPool.get(p.x, p.y, painted ? "boomp" : "boom_0");
+      if (!s) return;
+      const base = BALANCE.grid.spriteScale;
+      const fall = painted ? 1.65 - 0.3 * Math.min(1, d / Math.max(1, range)) : 1;
+      const k = fall * (crit ? 1.18 : 1) * (painted ? Phaser.Math.FloatBetween(0.92, 1.08) : 1);
+      s.setActive(true).setVisible(true).setScale(base * k).setAngle(painted ? Phaser.Math.Between(0, 3) * 90 + Phaser.Math.Between(-12, 12) : 0).setFlipX(painted && Math.random() < 0.5).setDepth(this.scene.depthFor(y, d === 0 ? 8.5 : 8));
+      if (crit) s.setTint(painted ? 16752784 : 16756896);
+      else s.clearTint();
+      s.play({ key: painted ? "boomp_center" : "boom", frameRate: painted ? Phaser.Math.Between(17, 22) : 16 });
+      s.once("animationcomplete", () => this.boomPool.killAndHide(s));
+    };
+    if (painted && d > 0) this.scene.time.delayedCall(d * 28, go);
+    else go();
   }
   // Some com todas as bombas (fim de fase), sem explodir.
   clearAll() {
