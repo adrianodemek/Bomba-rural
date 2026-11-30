@@ -1,8 +1,9 @@
-/* Fontes do tema Imperial (embutidas no jogo, funcionam sem internet).
-   "Imperial Sans" = Inter (normal = 600, bold = 800) · "Imperial Title" = Cinzel 800 (títulos). Licença OFL. */
+/* Fontes do jogo (embutidas, funcionam sem internet). Licença OFL.
+   "Imperial Sans" = Nunito (normal = 800, bold = 900): arredondada e fácil de ler no celular.
+   "Imperial Title" = Lilita One (títulos, números grandes): grossa, estilo de jogo mobile. */
 @font-face { font-family: 'Imperial Sans'; font-weight: normal; font-style: normal; font-display: swap;
-  src: url(inter-latin-600-normal.woff2) format('woff2'); }
+  src: url(nunito-latin-800-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Imperial Sans'; font-weight: bold; font-style: normal; font-display: swap;
-  src: url(inter-latin-800-normal.woff2) format('woff2'); }
+  src: url(nunito-latin-900-normal.woff2) format('woff2'); }
 @font-face { font-family: 'Imperial Title'; font-weight: normal; font-style: normal; font-display: swap;
-  src: url(cinzel-latin-800-normal.woff2) format('woff2'); }
+  src: url(lilita-one-latin-400-normal.woff2) format('woff2'); }

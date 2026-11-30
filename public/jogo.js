@@ -697,13 +697,15 @@ var BALANCE = {
 function pickRes() {
   try {
     const dpr = window.devicePixelRatio || 1;
-    const tall = Math.max(window.screen?.height || 0, window.screen?.width || 0, window.innerHeight || 0) * dpr;
-    let r = Math.round(tall / BALANCE.screen.height * 4) / 4;
-    r = Math.min(2, Math.max(1, r || 2));
+    const W29 = BALANCE.screen.width, H = BALANCE.screen.height;
+    const vw = window.innerWidth || W29, vh = window.innerHeight || H;
+    const shown = Math.min(vh, vw * H / W29) * dpr;
+    let r = shown / H;
+    r = Math.min(2, Math.max(0.5, r || 2));
     const mem = navigator.deviceMemory;
     if (mem && mem <= 2) r = Math.min(r, 1.25);
     else if (mem && mem <= 4) r = Math.min(r, 1.5);
-    return r;
+    return Math.round(r * 100) / 100;
   } catch (e) {
     return 2;
   }
@@ -715,7 +717,9 @@ function setupCamera(scene) {
 var factory = Phaser.GameObjects.GameObjectFactory.prototype;
 var originalText = factory.text;
 factory.text = function text(x, y, value, style) {
-  return originalText.call(this, x, y, value, { resolution: RES, ...style || {} });
+  const t = originalText.call(this, x, y, value, { resolution: RES, ...style || {} });
+  t.texture?.setFilter?.(Phaser.Textures.FilterMode.LINEAR);
+  return t;
 };
 
 // src/scenes/BootScene.js
@@ -4419,7 +4423,16 @@ function merge(list) {
 // src/config/theme.js
 var FONT = '"Imperial Sans", "Segoe UI", Roboto, sans-serif';
 var TITLE_FONT = '"Imperial Title", Georgia, serif';
-var fs = (n) => `${Math.round(n * 0.98)}px`;
+function fontPx(n) {
+  if (n <= 12) return n + 6;
+  if (n <= 14) return n + 5;
+  if (n <= 16) return n + 4;
+  if (n <= 18) return n + 3;
+  if (n <= 21) return n + 2;
+  if (n <= 26) return n + 1;
+  return n;
+}
+var fs = (n) => `${fontPx(n)}px`;
 var COL = {
   bg: 919318,
   // fundo geral
@@ -4803,7 +4816,8 @@ var STR = {
   lucky: "Sorte! x2",
   waiting: "Todas as equipes est\xE3o descansando\u2026",
   rotated: (t) => `Equipe ${L(t)} entrou em campo!`,
-  tabSub: { items: "invent\xE1rio \xB7 ritual", base: "casa \xB7 habilidades \xB7 mercado" },
+  tabSub: {},
+  // as legendas pequenas embaixo das abas saíram (ilegíveis no celular); as sub-abas aparecem ao abrir
   tabs: {
     items: "Itens",
     base: "Base",
@@ -5030,7 +5044,7 @@ var STR = {
   invStats1: (atk, en) => `Ataque ${atk} \xB7 Energia ${en}`,
   invStats2: (cc, cd) => `Cr\xEDtico ${cc}% \xB7 Dano cr\xEDtico ${cd}%`,
   invStats3: (r, b) => `Alcance ${r} \xB7 Bombas ${b}`,
-  sortBy: { rarity: "Ordem: raridade", slot: "Ordem: tipo", power: "Ordem: poder" },
+  sortBy: { rarity: "\u21C5 Raridade", slot: "\u21C5 Tipo", power: "\u21C5 Poder" },
   revealN: (n) => `Revelar lacrado (${n})`,
   revealAllBtn: (n) => `Abrir todos \xB7 faltam ${n}`,
   revealAllTitle: "Lacrados abertos!",
@@ -9283,9 +9297,9 @@ var RitualPanel = class extends Panel {
       const y = BODY_Y + 6 + i * ROW_H2;
       const bg = card(s, 24, y, W2 - 48, ROW_H2 - 8);
       const icon = s.add.image(68, y + 42, "gem_ruby").setScale(5);
-      const name = txt(s, 112, y + 20, "", 21, TXT.main).setOrigin(0, 0.5);
-      const eff = txt(s, 112, y + 46, "", 17, TXT.gold).setOrigin(0, 0.5);
-      const count = txt(s, 112, y + 68, "", 16, TXT.dim).setOrigin(0, 0.5);
+      const name = txt(s, 112, y + 18, "", 21, TXT.main).setOrigin(0, 0.5);
+      const eff = txt(s, 112, y + 43, "", 17, TXT.gold).setOrigin(0, 0.5);
+      const count = txt(s, 112, y + 66, "", 16, TXT.dim).setOrigin(0, 0.5);
       const row = { bg, icon, name, eff, count, key: null };
       row.one = new Button(s, 470, y + 42, 170, 60, "", () => this.doMerge(row.key, false, onGemMerged), {
         fontSize: 15,
@@ -15034,7 +15048,7 @@ var ResourcesModal = class extends Modal {
     const gr = s.add.image(WX + WW2 + 2, mid, KEY4("gem_side")).setOrigin(1, 0.5).setScale(KW).setFlipX(true);
     const rib = s.add.image(W27 / 2, TOP2 + 6, KEY4("title")).setScale(0.74);
     this.title = s.add.text(W27 / 2, TOP2 + 6 + 5, "", { fontFamily: TITLE_FONT, fontSize: fs(32), color: "#fff3c4" }).setOrigin(0.5).setStroke("#2a0c40", 7);
-    this.sub = txt(s, W27 / 2, TOP2 + 124, "", 17, "#e8dcff").setOrigin(0.5).setAlign("center").setWordWrapWidth(IW2 - 10).setStroke(STROKE, 3);
+    this.sub = txt(s, W27 / 2, TOP2 + 120, "", 16, "#e8dcff").setOrigin(0.5).setAlign("center").setWordWrapWidth(IW2 - 10).setStroke(STROKE, 3);
     this.add([win, gl, gr, rib, this.title, this.sub]);
     this.buildBag(s);
     this.buildTrade(s);
@@ -15043,14 +15057,14 @@ var ResourcesModal = class extends Modal {
   buildBag(s) {
     const v = this.bag = s.add.container(0, 0);
     this.add(v);
-    const RH = 60, k = RH / 123;
+    const RH = 64, k = RH / 123;
     this.oreRows = WORLDS.map((wd, i) => {
-      const y = TOP2 + 168 + i * (RH + 6);
+      const y = TOP2 + 158 + i * (RH + 6);
       const bg = nine2(s, KEY4("row"), IX2, y, IW2, RH, 135, 45, 0, 0, k);
       const glow = s.add.circle(IX2 + 35, y + RH / 2, 25, 16765024, 0.25);
       const icon = s.add.image(IX2 + 35, y + RH / 2, `ore_${i}`).setDisplaySize(40, 40);
-      const name = txt(s, IX2 + 78, y + RH / 2 - 10, wd.mineral.name, 20, hexText(wd.mineral.light), true).setOrigin(0, 0.5).setStroke(STROKE, 4);
-      const where = txt(s, IX2 + 78, y + RH / 2 + 12, STR.bagOreWhere(i + 1, wd.name), 13, "#cdb8ec").setOrigin(0, 0.5);
+      const name = txt(s, IX2 + 78, y + RH / 2 - 13, wd.mineral.name, 20, hexText(wd.mineral.light), true).setOrigin(0, 0.5).setStroke(STROKE, 4);
+      const where = txt(s, IX2 + 78, y + RH / 2 + 10, STR.bagOreWhere(i + 1, wd.name), 11, "#cdb8ec").setOrigin(0, 0.5);
       fit(where, 300);
       const count = txt(s, IX2 + IW2 - 120, y + RH / 2, "0", 25, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE, 4);
       const use = this.useTag(s, IX2 + IW2 - 66, y + RH / 2, STR.bagUse.ore);
@@ -15059,7 +15073,7 @@ var ResourcesModal = class extends Modal {
       v.add([bg, glow, icon, name, where, count, ...use, dot]);
       return { count, glow, dot };
     });
-    const dy = TOP2 + 168 + N2 * (RH + 6) + 18;
+    const dy = TOP2 + 158 + N2 * (RH + 6) + 14;
     v.add(s.add.image(W27 / 2, dy + 4, KEY4("divider")).setDisplaySize(IW2 - 140, (IW2 - 140) * 95 / 402));
     const others = [
       ["key", 4.2, STR.bagKeys, "keys"],
@@ -15284,9 +15298,9 @@ var HUD2 = L6.hud;
 var TOP_CY = L6.safeTop + (L6.topBarH - L6.safeTop) / 2;
 var CHIPS = { gold: [8, 262], crystal: [280, 132], cage: [422, 102] };
 var CHIP_H = 66;
-var ICON = { gold: 46, crystal: 46, cage: 54, bag: 70, trophy: 66 };
+var ICON = { gold: 46, crystal: 46, cage: 54, bag: 70, trophy: 80 };
 var BAG_X = 576;
-var TROPHY_X = 668;
+var TROPHY_X = 666;
 var GOLD_TEXT_W = CHIPS.gold[0] + CHIPS.gold[1] - 12 - (HUD2.gold[0] + 28);
 var goldFull = (n) => Math.floor(n).toLocaleString("pt-BR");
 var NAV = [
@@ -17398,6 +17412,7 @@ Promise.all([waitForFonts(), accountStep()]).then(() => ensureDownloaded().catch
     scene: [BootScene, PreloadScene, BattleScene, UIScene]
   });
   game.events.once("ready", () => {
+    if (game.canvas) game.canvas.style.imageRendering = "auto";
     game.canvas?.addEventListener("webglcontextlost", () => {
       SaveSystem.save(economy);
     }, false);
