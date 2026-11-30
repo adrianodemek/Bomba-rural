@@ -2120,8 +2120,8 @@ var ICON_SIZES = { ui_bomb: 16, ui_heroes: 16, ui_chest: 16, icon_premium: 12 };
 
 // src/config/iconPainted.js
 var PAINTED_SHEET = "assets/icons/ui_pintados.png";
-var PAINTED_FRAMES = { "coin": [0, 0, 192, 192], "crystal": [194, 0, 192, 192], "key": [388, 0, 192, 192], "essence": [582, 0, 192, 192], "cage": [776, 0, 192, 192], "cage_open": [970, 0, 192, 192], "ui_bomb": [0, 194, 192, 192], "ui_heroes": [194, 194, 192, 192], "icon_bag": [388, 194, 192, 192], "icon_house": [582, 194, 192, 192], "icon_menu": [776, 194, 192, 192], "icon_map": [970, 194, 192, 192], "icon_trophy": [0, 388, 192, 192], "icon_ranking": [194, 388, 192, 192], "icon_clan": [388, 388, 192, 192], "icon_gear": [582, 388, 192, 192], "icon_skills": [776, 388, 192, 192], "icon_forge": [970, 388, 192, 192], "icon_market": [0, 582, 192, 192], "icon_premium": [194, 582, 192, 192], "ui_chest": [388, 582, 192, 192], "sealed": [582, 582, 192, 192], "icon_lock": [776, 582, 192, 192], "star": [970, 582, 192, 192], "star_empty": [0, 776, 192, 192] };
-var PAINTED_SIZES = { "essence": 14, "icon_ranking": 16, "icon_clan": 16, "icon_menu": 18 };
+var PAINTED_FRAMES = { "coin": [0, 0, 192, 192], "crystal": [194, 0, 192, 192], "key": [388, 0, 192, 192], "essence": [582, 0, 192, 192], "cage": [776, 0, 192, 192], "cage_open": [970, 0, 192, 192], "ui_bomb": [0, 194, 192, 192], "ui_heroes": [194, 194, 192, 192], "icon_bag": [388, 194, 192, 192], "icon_house": [582, 194, 192, 192], "icon_menu": [776, 194, 192, 192], "icon_map": [970, 194, 192, 192], "icon_trophy": [0, 388, 192, 192], "icon_ranking": [194, 388, 192, 192], "icon_clan": [388, 388, 192, 192], "icon_gear": [582, 388, 192, 192], "icon_skills": [776, 388, 192, 192], "icon_forge": [970, 388, 192, 192], "icon_market": [0, 582, 192, 192], "icon_premium": [194, 582, 192, 192], "ui_chest": [388, 582, 192, 192], "sealed": [582, 582, 192, 192], "icon_lock": [776, 582, 192, 192], "star": [970, 582, 192, 192], "ore_0": [0, 776, 192, 192], "ore_1": [194, 776, 192, 192], "ore_2": [388, 776, 192, 192], "ore_3": [582, 776, 192, 192], "ore_4": [776, 776, 192, 192], "gem_ruby": [970, 776, 192, 192], "gem_sapphire": [0, 970, 192, 192], "gem_quartz": [194, 970, 192, 192], "gem_emerald": [388, 970, 192, 192], "gem_tourmaline": [582, 970, 192, 192], "gem_topaz": [776, 970, 192, 192], "gem_onyx": [970, 970, 192, 192], "gem_aquamarine": [0, 1164, 192, 192], "gem_empty": [194, 1164, 192, 192], "gem_locked": [388, 1164, 192, 192], "star_empty": [582, 1164, 192, 192] };
+var PAINTED_SIZES = { "essence": 14, "icon_ranking": 16, "icon_clan": 16, "icon_menu": 18, "gem_locked": 8 };
 
 // src/config/exclusiveArt.js
 var EX_ART = ["attacker_0", "attacker_1", "attacker_2", "attacker_3", "attacker_4", "support_0", "support_1", "support_2", "support_3", "support_4", "collector_0", "collector_1", "collector_2", "collector_3", "collector_4", "specialist_0", "specialist_1", "specialist_2", "specialist_3", "specialist_4", "common_0", "common_1", "common_2", "common_3"];
@@ -14120,7 +14120,7 @@ var HeroDetail = class extends Modal {
       const need = BALANCE.gems.sockets[i];
       const key = h.gems?.[i];
       const open = h.level >= need;
-      c.icon.setTexture(key ? `gem_${key.split(":")[0]}` : "gem_empty").setAlpha(open ? 1 : 0.4);
+      c.icon.setTexture(key ? `gem_${key.split(":")[0]}` : open || !this.scene.textures.exists("gem_locked") ? "gem_empty" : "gem_locked").setAlpha(open ? 1 : 0.75);
       fit(c.label.setText(key ? gemLabel(key) : open ? STR.socketFree : STR.socketLocked(need)), 120).setColor(key ? TXT.main : TXT.dim);
       fit(c.eff.setText(key ? gemEffect(key) : ""), 120);
     });
