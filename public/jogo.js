@@ -9355,7 +9355,7 @@ function gemEffect(key) {
 }
 
 // src/config/ritualArt.js
-var RITUAL_ART = { "forja": { "bg": "assets/ui/ritual/forja.jpg", "res": 2, "stage": [0.5, 0.38], "slot": 170, "npc": [0.85, 0.92], "accent": 14711354, "dark": 1707530, "npcSheet": { "file": "assets/ui/ritual/forja_npc.png", "fw": 394, "fh": 553, "frames": 8, "res": 2 } } };
+var RITUAL_ART = { "forja": { "bg": "assets/ui/ritual/forja.jpg", "res": 2, "stage": [0.47, 0.38], "slot": 170, "npc": [0.8, 0.97], "accent": 14711354, "dark": 1707530, "npcSheet": { "file": "assets/ui/ritual/forja_npc.png", "fw": 552, "fh": 775, "frames": 8, "res": 2 } } };
 
 // src/ui/RitualPanel.js
 var W2 = BALANCE.screen.width;
