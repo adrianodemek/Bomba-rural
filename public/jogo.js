@@ -4,8 +4,8 @@ var BALANCE = {
   screen: { width: 720, height: 1600 },
   // Faixas verticais da tela (em pixels da resolução base).
   layout: {
-    safeTop: 36,
-    // respiro no topo (câmera / entalhe do celular)
+    safeTop: 0,
+    // respiro no topo: 0 — sem viewport-fit=cover o navegador já põe o jogo abaixo da câmera/entalhe
     topBarH: 108,
     stageBarY: 108,
     stageBarH: 68,
@@ -20,7 +20,7 @@ var BALANCE = {
     tabsH: 188,
     modalDY: 160,
     // janelas (desenhadas para 1280 de altura) descem isso para ficar no meio da tela
-    hud: { gold: [36, 72], crystal: [276, 72], cage: [430, 72] }
+    hud: { gold: [36, 54], crystal: [230, 54], cage: [380, 54], ore: [472, 54], bag: [582, 54] }
     // ícones da barra do topo (ouro · cristais · gaiolas · coroa · troféu · ajustes)
   },
   // pillars: false = mapa livre, sem blocos fixos (os heróis só desviam dos objetos).
@@ -5572,26 +5572,26 @@ var LootSystem = class {
     const gemChance = obj.type === "vein" ? BALANCE.gems.veinChance : obj.type === "chest" ? BALANCE.gems.chestChance : 0;
     if (gemChance && Math.random() < gemChance + luck * 0.5) {
       const key = addRandomGem();
-      this.fly(`gem_${key.split(":")[0]}`, x, y, 5, HUD.gold, "gem-arrive");
+      this.fly(`gem_${key.split(":")[0]}`, x, y, 5, HUD.bag, "gem-arrive");
       this.floatText(x, y - 140, STR.plusGem, "#ffa0d8");
     }
     if (obj.type === "vein" && Math.random() < (BALANCE.loot.veinMineralChance ?? 1) + luck) {
       const dbl = lucky || Math.random() < (ab.prospector || 0);
       const n = BALANCE.loot.veinMineral * (dbl ? 2 : 1);
       economy.addMineral(economy.arenaWorld, n);
-      this.fly(`ore_${economy.arenaWorld}`, x, y, 1, HUD.gold, "ore-arrive");
+      this.fly(`ore_${economy.arenaWorld}`, x, y, 1, HUD.ore, "ore-arrive");
     }
     if (obj.type === "chest") {
       const bonus = luck + economy.treeSum("chestPct") + (ab.treasure || 0);
       if (Math.random() < BALANCE.items.chestSealedChance + bonus) {
         const ex = economy.mode === "endless" && Math.random() < BALANCE.items.exclusive.abyssChance;
         economy.addSealed(1, currentItemLevel(), economy.arenaWorld, ex);
-        this.fly("sealed", x, y, 4, HUD.gold, "sealed-arrive");
+        this.fly("sealed", x, y, 4, HUD.bag, "sealed-arrive");
         this.floatText(x, y - 112, STR.plusSealed, "#e8c890");
       }
       if (Math.random() < BALANCE.loot.chestKeyChance + bonus) {
         economy.addKeys(1);
-        this.fly("key", x, y, 3, HUD.gold, "key-arrive");
+        this.fly("key", x, y, 3, HUD.bag, "key-arrive");
         this.floatText(x, y - 84, STR.plusKey, "#ffe066");
       }
       if (Math.random() < BALANCE.loot.chestCrystalChance + luck * BALANCE.loot.chestLuckShare.crystal) {
@@ -15106,10 +15106,12 @@ var W28 = BALANCE.screen.width;
 var L6 = BALANCE.layout;
 var HUD2 = L6.hud;
 var TOP_CY = L6.safeTop + (L6.topBarH - L6.safeTop) / 2;
-var CHIPS = { gold: [10, 232], crystal: [250, 150], cage: [408, 86], ore: [502, 92] };
-var CROWN_X = 628;
-var TROPHY_X = 688;
-var GOLD_TEXT_W = CHIPS.gold[0] + CHIPS.gold[1] - 12 - (HUD2.gold[0] + 26);
+var CHIPS = { gold: [8, 190], crystal: [204, 142], cage: [352, 92], ore: [450, 96], bag: [552, 60] };
+var CHIP_H = 66;
+var ICON = { gold: 46, crystal: 46, cage: 54, ore: 42, bag: 52, crown: 52, trophy: 52 };
+var CROWN_X = 642;
+var TROPHY_X = 694;
+var GOLD_TEXT_W = CHIPS.gold[0] + CHIPS.gold[1] - 10 - (HUD2.gold[0] + 28);
 var goldFull = (n) => Math.floor(n).toLocaleString("pt-BR");
 var NAV = [
   { id: "heroes", icon: "ui_heroes", scale: 3.6, kids: ["heroes"] },
@@ -15586,7 +15588,7 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
     on(economy, "items", this.refreshAll);
     on(economy, "tree", this.refreshAll);
     on(economy, "gems", this.refreshAll);
-    on(ge, "gem-arrive", () => this.pop(this.coinIcon));
+    on(ge, "gem-arrive", () => this.pop(this.bagIcon));
     on(ge, "coin-arrive", () => Sfx.play("coin"));
     on(ge, "endless-tick", () => this.updateTeamLabel());
     on(ge, "endless-end", this.onEndlessEnd);
@@ -15609,9 +15611,12 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
       Sfx.play("fail");
       this.toast.show(STR.bossRegen, 2400);
     });
-    on(ge, "sealed-arrive", () => this.pop(this.coinIcon));
-    on(ge, "ore-arrive", () => this.pop(this.coinIcon));
-    on(ge, "key-arrive", () => this.pop(this.coinIcon));
+    on(ge, "sealed-arrive", () => this.pop(this.bagIcon));
+    on(ge, "ore-arrive", () => {
+      this.refreshOre();
+      this.pop(this.oreIcon);
+    });
+    on(ge, "key-arrive", () => this.pop(this.bagIcon));
     on(ge, "world-changed", this.onWorldChanged);
     on(ge, "zone-changed", this.onZoneChanged);
     on(ge, "coin-arrive", () => this.pop(this.coinIcon));
@@ -15640,38 +15645,44 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
   buildTopBar() {
     const cy = TOP_CY;
     this.topBand = ironBand(this, 0, 0, W28, L6.topBarH);
-    Object.values(CHIPS).forEach(([x, w]) => frame(this, x, cy - 26, w, 52, 1182238, 0.9).setOrigin(0).setStrokeStyle(3, COL.border));
-    this.coinIcon = this.add.image(HUD2.gold[0], HUD2.gold[1], "coin").setScale(4.4);
-    this.goldText = txt(this, HUD2.gold[0] + 26, cy, goldFull(economy.gold), 32, TXT.gold, true).setOrigin(0, 0.5);
+    Object.values(CHIPS).forEach(([x, w]) => frame(this, x, cy - CHIP_H / 2, w, CHIP_H, 1182238, 0.9).setOrigin(0).setStrokeStyle(3, COL.border));
+    const icon = (x, key, size) => {
+      const im = this.add.image(x, cy, key).setDisplaySize(size, size);
+      im.baseScale = im.scaleX;
+      return im;
+    };
+    this.coinIcon = icon(HUD2.gold[0], "coin", ICON.gold);
+    this.goldText = txt(this, HUD2.gold[0] + 28, cy, goldFull(economy.gold), 32, TXT.gold, true).setOrigin(0, 0.5);
     fit(this.goldText, GOLD_TEXT_W);
-    this.crystalIcon = this.add.image(HUD2.crystal[0], HUD2.crystal[1], "crystal").setScale(4.4);
-    this.crystalText = txt(this, HUD2.crystal[0] + 24, cy, "", 28, "#9fe8ff", true).setOrigin(0, 0.5);
+    this.crystalIcon = icon(HUD2.crystal[0], "crystal", ICON.crystal);
+    this.crystalText = txt(this, HUD2.crystal[0] + 26, cy, "", 28, "#9fe8ff", true).setOrigin(0, 0.5);
     const px = CHIPS.crystal[0] + CHIPS.crystal[1] - 20;
     this.add.circle(px, cy, 14, 15775792).setStrokeStyle(2, 6961670);
     txt(this, px, cy - 1, "+", 22, "#3a1a04", true).setOrigin(0.5);
-    this.cageIcon = this.add.image(HUD2.cage[0], HUD2.cage[1], "cage").setScale(3.2);
-    this.cageText = txt(this, HUD2.cage[0] + 26, cy, "", 28, TXT.main, true).setOrigin(0, 0.5);
-    this.oreIcon = this.add.image(CHIPS.ore[0] + 20, cy, "ore_0").setDisplaySize(34, 34);
-    this.oreText = txt(this, CHIPS.ore[0] + 40, cy, "", 24, TXT.main, true).setOrigin(0, 0.5);
-    const oreHit = this.add.rectangle(CHIPS.ore[0], cy - 30, CHIPS.ore[1], 60, 0, 0).setOrigin(0).setInteractive({ useHandCursor: true });
-    oreHit.on("pointerup", () => {
+    this.cageIcon = icon(HUD2.cage[0], "cage", ICON.cage);
+    this.cageText = txt(this, HUD2.cage[0] + 30, cy, "", 28, TXT.main, true).setOrigin(0, 0.5);
+    this.oreIcon = icon(HUD2.ore[0], "ore_0", ICON.ore);
+    this.oreText = txt(this, HUD2.ore[0] + 24, cy, "", 24, TXT.main, true).setOrigin(0, 0.5);
+    this.bagIcon = icon(HUD2.bag[0], "ui_chest", ICON.bag);
+    const openBag = () => {
       Sfx.play("click");
       this.resourcesModal.show("bag");
-    });
-    const shortcut = this.add.rectangle(CHIPS.crystal[0], cy - 30, CHIPS.cage[0] + CHIPS.cage[1] - CHIPS.crystal[0], 60, 0, 0).setOrigin(0).setInteractive({ useHandCursor: true });
+    };
+    this.add.rectangle(CHIPS.ore[0], cy - CHIP_H / 2, CHIPS.bag[0] + CHIPS.bag[1] - CHIPS.ore[0], CHIP_H, 0, 0).setOrigin(0).setInteractive({ useHandCursor: true }).on("pointerup", openBag);
+    const shortcut = this.add.rectangle(CHIPS.crystal[0], cy - CHIP_H / 2, CHIPS.cage[0] + CHIPS.cage[1] - CHIPS.crystal[0], CHIP_H, 0, 0).setOrigin(0).setInteractive({ useHandCursor: true });
     shortcut.on("pointerup", () => this.showTab("heroes"));
     this.crownGlow = this.add.circle(CROWN_X, cy, 26, 16765024, 0.22);
-    this.crownIcon = this.add.image(CROWN_X, cy, "icon_premium").setScale(3.6);
+    this.crownIcon = this.add.image(CROWN_X, cy, "icon_premium").setDisplaySize(ICON.crown, ICON.crown);
     const crownHit = this.add.rectangle(CROWN_X, cy, 60, 70, 0, 0).setInteractive({ useHandCursor: true });
     crownHit.on("pointerup", () => this.premiumModal.show());
     this.tweens.add({ targets: this.crownGlow, scale: 1.35, alpha: 0.05, duration: 900, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
     const trophy = this.add.rectangle(TROPHY_X, cy, 62, 70, 0, 0).setInteractive({ useHandCursor: true });
-    this.add.image(TROPHY_X, cy, "icon_trophy").setScale(4);
-    this.trophyDot = this.add.circle(TROPHY_X + 22, cy - 22, 9, 14702139).setStrokeStyle(2, 1182238).setVisible(false);
+    this.add.image(TROPHY_X, cy, "icon_trophy").setDisplaySize(ICON.trophy, ICON.trophy);
+    this.trophyDot = this.add.circle(TROPHY_X + 17, cy - 22, 9, 14702139).setStrokeStyle(2, 1182238).setVisible(false);
     trophy.on("pointerup", () => this.showTab(this.activeTab === "goals" ? "battle" : "goals"));
   }
   pop(icon) {
-    const base = icon === this.cageIcon ? 3.2 : 4.4;
+    const base = icon.baseScale || icon.scaleX;
     this.tweens.killTweensOf(icon);
     icon.setScale(base * 1.2);
     this.tweens.add({ targets: icon, scale: base, duration: 120 });
@@ -16591,13 +16602,14 @@ ${STR.revealAllLeft(left)}` : "");
     const w = Math.min(economy.world, economy.minerals.length - 1);
     if (this.oreWorld !== w) {
       this.oreWorld = w;
-      this.oreIcon.setTexture(`ore_${w}`).setDisplaySize(34, 34);
+      this.oreIcon.setTexture(`ore_${w}`).setDisplaySize(ICON.ore, ICON.ore);
+      this.oreIcon.baseScale = this.oreIcon.scaleX;
     }
-    fit(this.oreText.setText(fmt(economy.minerals[w])), CHIPS.ore[0] + CHIPS.ore[1] - 8 - (CHIPS.ore[0] + 40));
+    fit(this.oreText.setText(fmt(economy.minerals[w])), CHIPS.ore[0] + CHIPS.ore[1] - 6 - (HUD2.ore[0] + 24));
   }
   onCurrency() {
-    fit(this.crystalText.setText(fmt(economy.crystals)), CHIPS.crystal[0] + CHIPS.crystal[1] - 40 - (HUD2.crystal[0] + 24));
-    fit(this.cageText.setText(fmt(economy.cages)), CHIPS.cage[0] + CHIPS.cage[1] - 8 - (HUD2.cage[0] + 26));
+    fit(this.crystalText.setText(fmt(economy.crystals)), CHIPS.crystal[0] + CHIPS.crystal[1] - 38 - (HUD2.crystal[0] + 26));
+    fit(this.cageText.setText(fmt(economy.cages)), CHIPS.cage[0] + CHIPS.cage[1] - 6 - (HUD2.cage[0] + 30));
     this.refreshOre();
     this.dock?.refreshActions();
     this.updateRail();
