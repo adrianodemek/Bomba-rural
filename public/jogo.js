@@ -5017,8 +5017,8 @@ var STR = {
   equipOn: (name) => `Equipar em ${name}`,
   equippedNow: (name) => `${name} equipou o item`,
   // Mercado
-  bagTitle: "Bolsa de recursos",
-  bagSub: "Cada item forja com o min\xE9rio do mundo onde caiu. As gemas tamb\xE9m gastam min\xE9rio na fus\xE3o.",
+  bagTitle: "BOLSA",
+  bagSub: "Min\xE9rio forja itens (do mundo onde ca\xEDram) e funde gemas. Toque num recurso para ir aonde ele \xE9 usado.",
   bagOres: "Min\xE9rios",
   bagOreWhere: (n, name) => `Mundo ${n} \xB7 ${name}`,
   bagOther: "Outros",
@@ -5027,7 +5027,12 @@ var STR = {
   bagSealed: "Lacrados",
   bagGems: "Gemas",
   bagTrade: "\u21C4 Trocar min\xE9rio",
-  tradeTitle: "Troca do Ti\xE3o",
+  tradeTitle: "TROCA",
+  bagUse: { ore: "Forja", gems: "Gemas", keys: "Ba\xFAs", essence: "Despertar", sealed: "Invent\xE1rio" },
+  bagHint: "Toque num recurso para ir aonde ele \xE9 usado.",
+  bagKeysNoChest: "As chaves abrem os ba\xFAs de recompensa. Os ba\xFAs caem nas fases e aparecem no campo.",
+  bagKeysNoKey: "Sem chave: as chaves caem nos ba\xFAs da arena e nas recompensas.",
+  bagEssenceGo: "Ess\xEAncia serve para Despertar her\xF3is: abra a ficha de um her\xF3i.",
   tradeSub: (g, r) => `"Me d\xE1 ${g} de um min\xE9rio que eu te devolvo ${r} de outro, fregu\xEAs!"`,
   tradeGive: "Voc\xEA d\xE1",
   tradeGet: "Voc\xEA recebe",
@@ -14956,7 +14961,7 @@ var ResourcesModal = class extends Modal {
     const gl = s.add.image(WX - 2, mid, KEY4("gem_side")).setOrigin(0, 0.5).setScale(KW);
     const gr = s.add.image(WX + WW2 + 2, mid, KEY4("gem_side")).setOrigin(1, 0.5).setScale(KW).setFlipX(true);
     const rib = s.add.image(W27 / 2, TOP2 + 6, KEY4("title")).setScale(0.74);
-    this.title = s.add.text(W27 / 2, TOP2 + 20, "", { fontFamily: TITLE_FONT, fontSize: fs(27), color: "#fff3c4" }).setOrigin(0.5).setStroke("#2a0c40", 7);
+    this.title = s.add.text(W27 / 2, TOP2 + 6 + 5, "", { fontFamily: TITLE_FONT, fontSize: fs(32), color: "#fff3c4" }).setOrigin(0.5).setStroke("#2a0c40", 7);
     this.sub = txt(s, W27 / 2, TOP2 + 124, "", 17, "#e8dcff").setOrigin(0.5).setAlign("center").setWordWrapWidth(IW2 - 10).setStroke(STROKE, 3);
     this.add([win, gl, gr, rib, this.title, this.sub]);
     this.buildBag(s);
@@ -14975,26 +14980,30 @@ var ResourcesModal = class extends Modal {
       const name = txt(s, IX2 + 78, y + RH / 2 - 10, wd.mineral.name, 20, hexText(wd.mineral.light), true).setOrigin(0, 0.5).setStroke(STROKE, 4);
       const where = txt(s, IX2 + 78, y + RH / 2 + 12, STR.bagOreWhere(i + 1, wd.name), 13, "#cdb8ec").setOrigin(0, 0.5);
       fit(where, 300);
-      const count = txt(s, IX2 + IW2 - 34, y + RH / 2, "0", 25, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE, 4);
-      v.add([bg, glow, icon, name, where, count]);
+      const count = txt(s, IX2 + IW2 - 120, y + RH / 2, "0", 25, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE, 4);
+      const use = this.useTag(s, IX2 + IW2 - 66, y + RH / 2, STR.bagUse.ore);
+      this.tap(bg, () => this.go("ore"));
+      v.add([bg, glow, icon, name, where, count, ...use]);
       return { count, glow };
     });
     const dy = TOP2 + 168 + N2 * (RH + 6) + 18;
     v.add(s.add.image(W27 / 2, dy + 4, KEY4("divider")).setDisplaySize(IW2 - 140, (IW2 - 140) * 95 / 402));
     const others = [
-      ["key", 4.2, STR.bagKeys],
-      ["essence", 3.2, STR.bagEssence],
-      ["sealed", 3, STR.bagSealed],
-      ["gem_ruby", 3.4, STR.bagGems]
+      ["key", 4.2, STR.bagKeys, "keys"],
+      ["essence", 3.2, STR.bagEssence, "essence"],
+      ["sealed", 3, STR.bagSealed, "sealed"],
+      ["gem_ruby", 3.4, STR.bagGems, "gems"]
     ];
     const BW = (IW2 - 12) / 2, BH = 56, kb = BH / 120;
-    this.otherTexts = others.map(([icon, sc, label], i) => {
+    this.otherTexts = others.map(([icon, sc, label, kind], i) => {
       const x = IX2 + i % 2 * (BW + 12), y = dy + 40 + Math.floor(i / 2) * (BH + 8);
       const bg = nine2(s, KEY4("box"), x, y, BW, BH, 125, 40, 0, 0, kb);
       const img = s.add.image(x + 33, y + BH / 2, icon).setScale(sc);
       const lab = txt(s, x + 66, y + BH / 2, label, 16, "#e8dcff", true).setOrigin(0, 0.5).setStroke(STROKE, 3);
-      const val = txt(s, x + BW - 26, y + BH / 2, "0", 21, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE, 4);
-      v.add([bg, img, lab, val]);
+      const val = txt(s, x + BW - 40, y + BH / 2, "0", 21, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE, 4);
+      const arrow = txt(s, x + BW - 22, y + BH / 2 - 1, "\u203A", 28, TXT.gold, true).setOrigin(0.5).setStroke(STROKE, 4);
+      this.tap(bg, () => this.go(kind));
+      v.add([bg, img, lab, val, arrow]);
       return val;
     });
     this.tradeBtn = new Button(s, W27 / 2 - 112, BOTTOM - 86, 300, 70, STR.bagTrade, () => this.show("trade", true), { fontSize: 22 });
@@ -15004,6 +15013,50 @@ var ResourcesModal = class extends Modal {
       border: COL.border
     });
     v.add([this.tradeBtn, this.closeBtn]);
+  }
+  // Etiqueta "Forja ›" na ponta da linha: mostra para onde o toque leva.
+  useTag(s, x, y, label) {
+    const t = txt(s, x, y, `${label} \u203A`, 15, TXT.gold, true).setOrigin(0.5).setStroke(STROKE, 4);
+    return [t];
+  }
+  tap(obj, fn) {
+    obj.setInteractive({ useHandCursor: true });
+    obj.on("pointerdown", () => obj.setAlpha(0.85));
+    obj.on("pointerout", () => obj.setAlpha(1));
+    obj.on("pointerup", () => {
+      obj.setAlpha(1);
+      Sfx.play("click");
+      fn();
+    });
+  }
+  // Leva ao lugar onde o recurso é usado.
+  go(kind) {
+    const ui = this.scene;
+    const open = (tab, then) => {
+      if (!tabUnlocked(tab)) {
+        ui.toast.show(STR.tabLocked(STR.tabs[tab], BALANCE.unlocks[tab]), 2200);
+        return;
+      }
+      this.close();
+      ui.showTab(tab);
+      then?.();
+    };
+    const ritual = (view) => open("forge", () => {
+      const f = ui.panels.forge;
+      f.view = view;
+      f.refresh();
+    });
+    if (kind === "ore") ritual("forja");
+    else if (kind === "gems") ritual("gemas");
+    else if (kind === "sealed") open("inventory");
+    else if (kind === "essence") open("heroes", () => ui.toast.show(STR.bagEssenceGo, 2600));
+    else if (kind === "keys") {
+      if (economy.rewardChests > 0 && economy.keys > 0) {
+        this.close();
+        ui.showTab("battle");
+        ui.doOpenChest();
+      } else ui.toast.show(economy.keys > 0 ? STR.bagKeysNoChest : STR.bagKeysNoKey, 2800);
+    }
   }
   // ---------- Troca ----------
   buildTrade(s) {
@@ -15108,7 +15161,7 @@ var ResourcesModal = class extends Modal {
     this.bag.setVisible(!trade);
     this.trade.setVisible(trade);
     this.title.setText(trade ? STR.tradeTitle : STR.bagTitle);
-    fit(this.title, 330);
+    fit(this.title, 200);
     const T2 = BALANCE.mineralTrade;
     this.sub.setText(trade ? STR.tradeSub(T2.give, T2.get) : STR.bagSub);
     if (!trade) {
