@@ -4458,6 +4458,26 @@ var TXT = {
   // texto em cima de botão dourado
 };
 
+// src/ui/format.js
+var UNITS = [["K", 1e3], ["M", 1e6], ["B", 1e9], ["T", 1e12]];
+function fmt(n) {
+  n = Math.floor(n);
+  if (n < 1e3) return String(n);
+  let suffix = "";
+  let v = n;
+  for (const [s, val] of UNITS) {
+    if (n >= val) {
+      suffix = s;
+      v = n / val;
+    }
+  }
+  const str = v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : String(Math.floor(v));
+  return str.replace(".", ",") + suffix;
+}
+function fmtShort(n) {
+  return fmt(n).replace(/(,\d*?)0+([KMBT])$/, "$1$2").replace(/,([KMBT])$/, "$1");
+}
+
 // src/systems/Sfx.js
 var ctx = null;
 var muted = false;
@@ -4650,7 +4670,7 @@ var BombSystem = class {
       const d = Math.abs(t.x - bomb.x) + Math.abs(t.y - bomb.y);
       this.showBoom(t.x, t.y, crit, d, bomb.range);
     });
-    hit.objects.forEach((o) => scene.damageObject(o, this.damageFor(bomb, o, mult), bomb.owner));
+    hit.objects.forEach((o) => scene.damageObject(o, this.damageFor(bomb, o, mult), bomb.owner, crit));
     hit.bombs.forEach((b) => scene.time.delayedCall(BALANCE.bomb.chainDelayMs, () => {
       b.chained = true;
       this.explode(b);
@@ -4662,7 +4682,7 @@ var BombSystem = class {
         if (!grid.inBounds(x, y) || grid.isPillar(x, y)) continue;
         this.showBoom(x, y, false, 1, 2);
         const o = grid.objectAt(x, y);
-        if (o) scene.damageObject(o, this.damageFor(bomb, o, mult) * 0.4, bomb.owner);
+        if (o) scene.damageObject(o, this.damageFor(bomb, o, mult) * 0.4, bomb.owner, crit);
       }
     }
     if (!bomb.echo && bomb.double && Math.random() < bomb.double) {
@@ -4673,8 +4693,6 @@ var BombSystem = class {
     Sfx.play(crit ? "crit" : "boom");
     if (crit) {
       economy.bump("crits");
-      const p = grid.toWorld(bomb.x, bomb.y);
-      scene.loot.floatText(p.x, p.y - 20, "CR\xCDTICO!", "#ff7a4a");
       scene.cameras.main.shake(BALANCE.juice.shakeMs * 1.5, BALANCE.juice.shakeIntensity * 2);
     } else {
       scene.cameras.main.shake(BALANCE.juice.shakeMs, BALANCE.juice.shakeIntensity);
@@ -5521,26 +5539,6 @@ Melhor da semana: ${best}`,
   }
 };
 
-// src/ui/format.js
-var UNITS = [["K", 1e3], ["M", 1e6], ["B", 1e9], ["T", 1e12]];
-function fmt(n) {
-  n = Math.floor(n);
-  if (n < 1e3) return String(n);
-  let suffix = "";
-  let v = n;
-  for (const [s, val] of UNITS) {
-    if (n >= val) {
-      suffix = s;
-      v = n / val;
-    }
-  }
-  const str = v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : String(Math.floor(v));
-  return str.replace(".", ",") + suffix;
-}
-function fmtShort(n) {
-  return fmt(n).replace(/(,\d*?)0+([KMBT])$/, "$1$2").replace(/,([KMBT])$/, "$1");
-}
-
 // src/systems/Loot.js
 var HUD = BALANCE.layout.hud;
 var LootSystem = class {
@@ -5570,7 +5568,7 @@ var LootSystem = class {
     this.scene.tickGold += amount;
     const coins = Phaser.Math.Clamp(Math.ceil(amount / 3), 1, BALANCE.loot.maxCoinsPerDrop);
     for (let i = 0; i < coins; i++) this.fly("coin", x, y, i, HUD.gold, "coin-arrive");
-    this.floatText(x, y, `+${fmt(amount)}`, collectMult > 1 ? TXT.good : TXT.gold);
+    this.scene.game.events.emit("gold-gain", amount);
     if (lucky) this.floatText(x, y - 26, STR.lucky, "#8fe07a");
     if (ab.crystalNose && Math.random() < ab.crystalNose) {
       economy.addCrystals(1);
@@ -7367,8 +7365,58 @@ var BattleScene = class extends Phaser.Scene {
     return mult;
   }
   // ---------- Dano e destruição ----------
-  damageObject(o, dmg, owner) {
+  // Número de dano subindo do objeto. Crítico: maior, laranja, com "CRÍTICO" em cima e um pulo.
+  showDamage(o, dmg, crit) {
+    if (!o.sprite) return;
+    this.dmgTexts = this.dmgTexts || 0;
+    if (!crit && this.dmgTexts > 36) return;
+    const p = o.type === "boss" ? o.sprite.getCenter() : this.grid.toWorld(o.x, o.y);
+    const x = p.x + Phaser.Math.Between(-10, 10), y = p.y - 18;
+    const n = dmg >= 100 ? fmt(dmg) : dmg >= 10 ? String(Math.round(dmg)) : (Math.round(dmg * 10) / 10).toString().replace(".", ",");
+    const t = this.add.text(x, y, crit ? `${n}!` : n, {
+      fontFamily: FONT,
+      fontStyle: "bold",
+      fontSize: fs(crit ? 32 : 23),
+      color: crit ? "#ffb040" : "#fff4d6",
+      stroke: crit ? "#5a0e04" : "#12081c",
+      strokeThickness: crit ? 7 : 5
+    }).setOrigin(0.5).setDepth(3150);
+    this.dmgTexts += 1;
+    const parts = [t];
+    if (crit) {
+      const tag = this.add.text(x, y - 26, "CR\xCDTICO", {
+        fontFamily: FONT,
+        fontStyle: "bold",
+        fontSize: fs(15),
+        color: "#ff6a3a",
+        stroke: "#2a0602",
+        strokeThickness: 5
+      }).setOrigin(0.5).setDepth(3151);
+      parts.push(tag);
+      t.setScale(0.4);
+      tag.setScale(0.6);
+      this.tweens.add({ targets: parts, scale: 1.15, duration: 140, ease: "Back.easeOut", yoyo: false });
+    }
+    this.tweens.add({
+      targets: parts,
+      y: `-=${crit ? 62 : 40}`,
+      duration: crit ? 900 : 650,
+      ease: "Quad.easeOut"
+    });
+    this.tweens.add({
+      targets: parts,
+      alpha: 0,
+      delay: crit ? 520 : 360,
+      duration: crit ? 380 : 290,
+      onComplete: () => {
+        parts.forEach((q) => q.destroy());
+        this.dmgTexts -= 1;
+      }
+    });
+  }
+  damageObject(o, dmg, owner, crit = false) {
     if (o.hp <= 0) return;
+    if (dmg > 0) this.showDamage(o, dmg, crit);
     if (economy.mode === "colossus" && o.type === "boss") this.colossusDamage += Math.min(dmg, o.hp);
     o.hp -= dmg;
     if (o.hp <= 1e-3) {
@@ -15713,6 +15761,7 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
     on(economy, "gems", this.refreshAll);
     on(ge, "gem-arrive", () => this.pop(this.bagIcon));
     on(ge, "coin-arrive", () => Sfx.play("coin"));
+    on(ge, "gold-gain", (n) => this.goldGain(n));
     on(ge, "endless-tick", () => this.updateTeamLabel());
     on(ge, "endless-end", this.onEndlessEnd);
     on(ge, "abyss-essence-cap", () => this.time.delayedCall(1800, () => this.toast.show(STR.abyssEssCap(BALANCE.endless.essenceDailyCap), 3600)));
@@ -16706,6 +16755,40 @@ ${STR.revealAllLeft(left)}` : "");
     if (this.detail?.gemPicker.isOpen) this.detail.gemPicker.refresh();
     this.updateTeamLabel();
     this.updateBadges();
+  }
+  // "+ouro" das fases: junta o que caiu em ~0,3 s e mostra embaixo do total, subindo e entrando nele.
+  goldGain(n) {
+    this.goldPending = (this.goldPending || 0) + n;
+    if (this.goldGainTimer) return;
+    this.goldGainTimer = this.time.delayedCall(300, () => {
+      this.goldGainTimer = null;
+      const amount = this.goldPending;
+      this.goldPending = 0;
+      if (!amount || !this.goldText) return;
+      const x = this.goldText.x + Math.min(this.goldText.displayWidth, GOLD_TEXT_W) / 2;
+      const t = txt(this, x, TOP_CY + 58, `+${fmt(amount)}`, 24, TXT.gold, true).setOrigin(0.5).setStroke("#12081c", 6).setDepth(160).setAlpha(0);
+      this.tweens.add({ targets: t, alpha: 1, y: TOP_CY + 46, duration: 160, ease: "Quad.easeOut" });
+      this.tweens.add({
+        targets: t,
+        y: TOP_CY + 4,
+        scale: 0.6,
+        alpha: 0,
+        delay: 420,
+        duration: 380,
+        ease: "Cubic.easeIn",
+        onComplete: () => {
+          t.destroy();
+          this.pop(this.coinIcon);
+          this.popGold();
+        }
+      });
+    });
+  }
+  popGold() {
+    this.tweens.killTweensOf(this.goldText);
+    const s = this.goldText.scaleX;
+    this.goldText.setScale(s * 1.12, this.goldText.scaleY * 1.12);
+    this.tweens.add({ targets: this.goldText, scaleX: s, scaleY: s, duration: 140 });
   }
   onGold(gold) {
     fit(this.goldText.setText(goldFull(gold)), GOLD_TEXT_W);
