@@ -20,7 +20,7 @@ var BALANCE = {
     tabsH: 188,
     modalDY: 160,
     // janelas (desenhadas para 1280 de altura) descem isso para ficar no meio da tela
-    hud: { gold: [36, 54], crystal: [230, 54], cage: [380, 54], ore: [472, 54], bag: [582, 54] }
+    hud: { gold: [36, 54], crystal: [306, 54], cage: [450, 54], ore: [576, 54], bag: [576, 54] }
     // ícones da barra do topo (ouro · cristais · gaiolas · coroa · troféu · ajustes)
   },
   // pillars: false = mapa livre, sem blocos fixos (os heróis só desviam dos objetos).
@@ -263,7 +263,7 @@ var BALANCE = {
   difficulties: [
     // hp = vida no FIM da dificuldade (× fim do Fácil); o começo é stage.difficultyStart (30%) do fim da anterior.
     // reward = ouro. Calibrado no simulador de 60 dias (ferramentas/balanceamento/semana.mjs): quem joga 3 h/dia
-    // chega ao Normal no dia 2, Difícil ~12, Pesadelo ~31, Inferno ~57 (com a Pólvora 1500 × 1,2^nível).
+    // chega ao Normal no dia 2, Difícil ~14, Pesadelo ~33, Inferno ~58 (Pólvora multiplicando 1,02 por nível, 4000 × 1,21^nível).
     { hp: 1, reward: 1 },
     { hp: 50, reward: 35 },
     { hp: 700, reward: 350 },
@@ -485,10 +485,11 @@ var BALANCE = {
     // minério do mundo atual por hora fora do jogo
   },
   upgrades: {
-    // Pólvora reforçada: +3,5% de Ataque de todos por nível; custo 1500 × 1,2^nível.
-    // Começa mais cara (antes: 60 × 1,3^nível dava +132% de Ataque já no 1º dia) e sobe mais devagar,
-    // para continuar valendo no fim (simulador: nível ~27 no dia 1, ~86 no dia 30, ~100 no dia 60).
-    power: { baseCost: 1500, growth: 1.2, attackPct: 0.035 }
+    // Pólvora reforçada: cada nível MULTIPLICA o Ataque de todos por 1,02 (compound); custo 4000 × 1,21^nível.
+    // Antes: +3,5% somados por nível a 1500 × 1,2^nível — barata e forte demais no começo (+94% no 1º dia).
+    // Agora começa fraca e cresce no fim (simulador, 8 jogadores dedicados: nível 17 no dia 1 = +40%, 77 no dia 30
+    // = +360%, 90 no dia 60 = +495%); chegada nas dificuldades igual: Normal dia 2, Difícil 14, Pesadelo 33, Inferno 58.
+    power: { baseCost: 4e3, growth: 1.21, attackPct: 0.02, compound: true }
   },
   // Passe do Minerador (Premium). testMode: a compra ativa na hora, sem pagamento (até ligar o modo online).
   premium: {
@@ -2828,6 +2829,10 @@ function pointsAvailable(hero) {
   return Math.max(0, (hero.level - 1) * A.pointsPerLevel - pointsSpent(hero));
 }
 var round1 = (v) => Math.round(v * 100) / 100;
+function powderMult(level) {
+  const u = BALANCE.upgrades.power;
+  return u.compound ? Math.pow(1 + u.attackPct, level) : 1 + level * u.attackPct;
+}
 function computeStats(hero, accountLevel = 0, gear = [], acct = null) {
   const role = BALANCE.roles[hero.role];
   const rar = BALANCE.rarities[hero.rarity];
@@ -2841,7 +2846,7 @@ function computeStats(hero, accountLevel = 0, gear = [], acct = null) {
   const eq = (id, v) => (v + (gb.flat[id] || 0) + (ac.flat[id] || 0)) * (1 + (gb.pct[id] || 0) + (ac.pct[id] || 0));
   const milestone = Math.pow(L7.milestoneMult || 1, Math.floor(hero.level / (L7.milestoneEvery || 1e9)));
   const attackRaw = eq("attack", (b.attack * rar.mult * rank.mult * star * (1 + L7.attackPerLevel * (hero.level - 1)) + pts("attack")) * milestone);
-  const attack = attackRaw * (1 + accountLevel * BALANCE.upgrades.power.attackPct);
+  const attack = attackRaw * powderMult(accountLevel);
   const energy = eq("energy", b.energy * rar.mult * rank.mult * star * (1 + L7.energyPerLevel * (hero.level - 1)) + pts("energy"));
   const starSpeed = 1 + hero.stars * BALANCE.stars.speedPerStar;
   const speed = eq("speed", b.speed * rar.speedMult * rank.mult * starSpeed * (1 + L7.speedPerLevel * (hero.level - 1)) + pts("speed"));
@@ -13278,9 +13283,9 @@ var HeroesPanel = class extends Panel {
     fit(this.crystalsText.setText(STR.crystalsEssence(fmt(economy.crystals), fmt(economy.essence))), 290);
     this.summonBtn.setEnabled(economy.cages > 0 && !economy.rosterFull());
     this.buyBtn.setLabel(STR.buyCageBtn(cagePrice)).setEnabled(economy.crystals >= cagePrice);
-    const pct2 = BALANCE.upgrades.power.attackPct * 100;
     const lvl = economy.powerLevel;
-    this.powerPreview.setText(STR.upgradePowerPreview(Math.round(lvl * pct2), Math.round((lvl + 1) * pct2)));
+    const pct2 = (l) => Math.round((powderMult(l) - 1) * 100);
+    this.powerPreview.setText(STR.upgradePowerPreview(pct2(lvl), pct2(lvl + 1)));
     const cost = economy.powerCost();
     this.powerBtn.setLabel(STR.upgradePowerButton(fmt(cost))).setEnabled(economy.gold >= cost);
     const list = this.sorted();
@@ -15277,12 +15282,12 @@ var W28 = BALANCE.screen.width;
 var L6 = BALANCE.layout;
 var HUD2 = L6.hud;
 var TOP_CY = L6.safeTop + (L6.topBarH - L6.safeTop) / 2;
-var CHIPS = { gold: [8, 190], crystal: [204, 142], cage: [352, 92], ore: [450, 96], bag: [552, 60] };
+var CHIPS = { gold: [8, 262], crystal: [280, 132], cage: [422, 102] };
 var CHIP_H = 66;
-var ICON = { gold: 46, crystal: 46, cage: 54, ore: 42, bag: 52, crown: 52, trophy: 52 };
-var CROWN_X = 642;
-var TROPHY_X = 694;
-var GOLD_TEXT_W = CHIPS.gold[0] + CHIPS.gold[1] - 10 - (HUD2.gold[0] + 28);
+var ICON = { gold: 46, crystal: 46, cage: 54, bag: 70, trophy: 66 };
+var BAG_X = 576;
+var TROPHY_X = 668;
+var GOLD_TEXT_W = CHIPS.gold[0] + CHIPS.gold[1] - 12 - (HUD2.gold[0] + 28);
 var goldFull = (n) => Math.floor(n).toLocaleString("pt-BR");
 var NAV = [
   { id: "heroes", icon: "ui_heroes", scale: 3.6, kids: ["heroes"] },
@@ -15436,6 +15441,7 @@ var UIScene = class extends Phaser.Scene {
       onBuy: () => this.doPassBuy()
     });
     this.buildPassBadge();
+    this.buildCrownButton();
     this.buildFullscreenButton();
     this.buildChestButton();
     this.applyPremiumLook();
@@ -15505,8 +15511,28 @@ var UIScene = class extends Phaser.Scene {
     this.rewardModal.show({ top: this.passTop(), ribbon: "purple", title: STR.passEndTitle, subtitle: STR.passEndSub(r.level), items: this.passItems(r.rewards) }, () => this.showLogin());
   }
   // ---------- Coluna de atalhos à direita do campo (Passe · Baús · Tela cheia) ----------
-  buildChestButton() {
+  // Coroa do Passe do Minerador: embaixo do Passe de Temporada.
+  buildCrownButton() {
     const x = RAIL_X, y = L6.arenaY + 128;
+    const c = this.add.container(x, y).setDepth(45);
+    this.crownGlow = this.add.circle(0, 0, 30, 16765024, 0.22);
+    const bg = this.add.circle(0, 0, 30, 1182238, 0.78).setStrokeStyle(2, 13145642, 0.95);
+    this.crownIcon = this.add.image(0, 0, "icon_premium").setDisplaySize(46, 46);
+    c.add([this.crownGlow, bg, this.crownIcon]);
+    this.tweens.add({ targets: this.crownGlow, scale: 1.4, alpha: 0.04, duration: 900, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+    const hit = this.add.circle(x, y, 34, 0, 0).setDepth(46).setInteractive({ useHandCursor: true });
+    hit.on("pointerdown", () => c.setScale(0.9));
+    hit.on("pointerout", () => c.setScale(1));
+    hit.on("pointerup", () => {
+      c.setScale(1);
+      Sfx.play("click");
+      this.premiumModal.show();
+    });
+    this.crownBtn = c;
+    this.crownHit = hit;
+  }
+  buildChestButton() {
+    const x = RAIL_X, y = L6.arenaY + 198;
     const c = this.chestBtn = this.add.container(x, y).setDepth(45);
     const bg = this.add.circle(0, 0, 30, 1182238, 0.78).setStrokeStyle(2, 13145642, 0.95);
     const icon = this.add.image(0, 1, "ui_chest").setScale(1.55);
@@ -15538,7 +15564,7 @@ var UIScene = class extends Phaser.Scene {
     else this.chestHit.disableInteractive();
     this.chestCount.setText(n > 9 ? "9+" : String(n));
     if (this.fsBtn) {
-      const y = L6.arenaY + (show ? 198 : 128);
+      const y = L6.arenaY + (show ? 268 : 198);
       this.fsBtn.setY(y);
       this.fsHit.setY(y);
     }
@@ -15550,7 +15576,7 @@ var UIScene = class extends Phaser.Scene {
     return !!this.scale.fullscreen?.available;
   }
   buildFullscreenButton() {
-    const x = RAIL_X, y = L6.arenaY + 198;
+    const x = RAIL_X, y = L6.arenaY + 268;
     const c = this.fsBtn = this.add.container(x, y).setDepth(45);
     const bg = this.add.circle(0, 0, 28, 1182238, 0.78).setStrokeStyle(2, 13145642, 0.95);
     const g = this.fsIcon = this.add.graphics();
@@ -15784,10 +15810,7 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
       this.toast.show(STR.bossRegen, 2400);
     });
     on(ge, "sealed-arrive", () => this.pop(this.bagIcon));
-    on(ge, "ore-arrive", () => {
-      this.refreshOre();
-      this.pop(this.oreIcon);
-    });
+    on(ge, "ore-arrive", () => this.pop(this.bagIcon));
     on(ge, "key-arrive", () => this.pop(this.bagIcon));
     on(ge, "world-changed", this.onWorldChanged);
     on(ge, "zone-changed", this.onZoneChanged);
@@ -15828,31 +15851,29 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
     fit(this.goldText, GOLD_TEXT_W);
     this.crystalIcon = icon(HUD2.crystal[0], "crystal", ICON.crystal);
     this.crystalText = txt(this, HUD2.crystal[0] + 26, cy, "", 28, "#9fe8ff", true).setOrigin(0, 0.5);
-    const px = CHIPS.crystal[0] + CHIPS.crystal[1] - 20;
-    this.add.circle(px, cy, 14, 15775792).setStrokeStyle(2, 6961670);
-    txt(this, px, cy - 1, "+", 22, "#3a1a04", true).setOrigin(0.5);
     this.cageIcon = icon(HUD2.cage[0], "cage", ICON.cage);
     this.cageText = txt(this, HUD2.cage[0] + 30, cy, "", 28, TXT.main, true).setOrigin(0, 0.5);
-    this.oreIcon = icon(HUD2.ore[0], "ore_0", ICON.ore);
-    this.oreText = txt(this, HUD2.ore[0] + 24, cy, "", 24, TXT.main, true).setOrigin(0, 0.5);
-    this.bagIcon = icon(HUD2.bag[0], "bag_icon", ICON.bag);
-    this.bagDot = this.add.circle(CHIPS.bag[0] + CHIPS.bag[1] - 6, cy - CHIP_H / 2 + 8, 9, 14702139).setStrokeStyle(2, 1182238).setVisible(false);
-    const openBag = () => {
+    this.bagIcon = icon(BAG_X, "bag_icon", ICON.bag);
+    this.bagDot = this.add.circle(BAG_X + 28, cy - 28, 10, 14702139).setStrokeStyle(2, 1182238).setVisible(false);
+    const bagHit = this.add.rectangle(BAG_X, cy, 84, 86, 0, 0).setInteractive({ useHandCursor: true });
+    bagHit.on("pointerdown", () => this.bagIcon.setScale(this.bagIcon.baseScale * 0.92));
+    bagHit.on("pointerout", () => this.bagIcon.setScale(this.bagIcon.baseScale));
+    bagHit.on("pointerup", () => {
+      this.bagIcon.setScale(this.bagIcon.baseScale);
       Sfx.play("click");
       this.resourcesModal.show("bag");
-    };
-    this.add.rectangle(CHIPS.ore[0], cy - CHIP_H / 2, CHIPS.bag[0] + CHIPS.bag[1] - CHIPS.ore[0], CHIP_H, 0, 0).setOrigin(0).setInteractive({ useHandCursor: true }).on("pointerup", openBag);
+    });
     const shortcut = this.add.rectangle(CHIPS.crystal[0], cy - CHIP_H / 2, CHIPS.cage[0] + CHIPS.cage[1] - CHIPS.crystal[0], CHIP_H, 0, 0).setOrigin(0).setInteractive({ useHandCursor: true });
     shortcut.on("pointerup", () => this.showTab("heroes"));
-    this.crownGlow = this.add.circle(CROWN_X, cy, 26, 16765024, 0.22);
-    this.crownIcon = this.add.image(CROWN_X, cy, "icon_premium").setDisplaySize(ICON.crown, ICON.crown);
-    const crownHit = this.add.rectangle(CROWN_X, cy, 60, 70, 0, 0).setInteractive({ useHandCursor: true });
-    crownHit.on("pointerup", () => this.premiumModal.show());
-    this.tweens.add({ targets: this.crownGlow, scale: 1.35, alpha: 0.05, duration: 900, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
-    const trophy = this.add.rectangle(TROPHY_X, cy, 62, 70, 0, 0).setInteractive({ useHandCursor: true });
-    this.add.image(TROPHY_X, cy, "icon_trophy").setDisplaySize(ICON.trophy, ICON.trophy);
-    this.trophyDot = this.add.circle(TROPHY_X + 17, cy - 22, 9, 14702139).setStrokeStyle(2, 1182238).setVisible(false);
-    trophy.on("pointerup", () => this.showTab(this.activeTab === "goals" ? "battle" : "goals"));
+    const trophy = this.add.rectangle(TROPHY_X, cy, 84, 86, 0, 0).setInteractive({ useHandCursor: true });
+    const tIcon = icon(TROPHY_X, "icon_trophy", ICON.trophy);
+    this.trophyDot = this.add.circle(TROPHY_X + 27, cy - 28, 10, 14702139).setStrokeStyle(2, 1182238).setVisible(false);
+    trophy.on("pointerdown", () => tIcon.setScale(tIcon.baseScale * 0.92));
+    trophy.on("pointerout", () => tIcon.setScale(tIcon.baseScale));
+    trophy.on("pointerup", () => {
+      tIcon.setScale(tIcon.baseScale);
+      this.showTab(this.activeTab === "goals" ? "battle" : "goals");
+    });
   }
   pop(icon) {
     const base = icon.baseScale || icon.scaleX;
@@ -16808,17 +16829,10 @@ ${STR.revealAllLeft(left)}` : "");
     SaveSystem.save(economy);
   }
   refreshOre() {
-    if (!this.oreText) return;
-    const w = Math.min(economy.world, economy.minerals.length - 1);
-    if (this.oreWorld !== w) {
-      this.oreWorld = w;
-      this.oreIcon.setTexture(`ore_${w}`).setDisplaySize(ICON.ore, ICON.ore);
-      this.oreIcon.baseScale = this.oreIcon.scaleX;
-    }
-    fit(this.oreText.setText(fmt(economy.minerals[w])), CHIPS.ore[0] + CHIPS.ore[1] - 6 - (HUD2.ore[0] + 24));
   }
+  // o minério saiu da barra do topo (fica na Bolsa)
   onCurrency() {
-    fit(this.crystalText.setText(fmt(economy.crystals)), CHIPS.crystal[0] + CHIPS.crystal[1] - 38 - (HUD2.crystal[0] + 26));
+    fit(this.crystalText.setText(fmt(economy.crystals)), CHIPS.crystal[0] + CHIPS.crystal[1] - 10 - (HUD2.crystal[0] + 26));
     fit(this.cageText.setText(fmt(economy.cages)), CHIPS.cage[0] + CHIPS.cage[1] - 6 - (HUD2.cage[0] + 30));
     this.refreshOre();
     this.dock?.refreshActions();
