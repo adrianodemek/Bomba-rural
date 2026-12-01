@@ -796,7 +796,10 @@ var HD_PAINTED = ["map_w0z0", "rock_w0z0", "rock_w0z0_d1", "rock_w0z0_d2", "tree
 var HD_BOSSBAR = { "w": 443, "h": 131, "x0": 54, "x1": 393, "cy": 79 };
 var HD_BOSSES = { "boss_w0": { "impact": 10, "top": 0.125 }, "boss_w1": { "impact": 10, "top": 0.1076 }, "boss_w2": { "impact": 10, "top": 0.1181 }, "boss_w3": { "impact": 10, "top": 0.1076 }, "boss_w4": { "impact": 10, "top": 0.1181, "final": true } };
 var HD_GROUPS = { "0_0": ["map_w0z0", "rock_w0z0", "rock_w0z0_d1", "rock_w0z0_d2", "tree_w0z0", "tree_w0z0_d1", "tree_w0z0_d2", "vein_w0z0", "vein_w0z0_d1", "vein_w0z0_d2", "chest_w0z0", "chest_w0z0_d1", "chest_w0z0_d2", "water_w0z0"], "0_1": ["map_w0z1", "rock_w0z1", "rock_w0z1_d1", "rock_w0z1_d2", "tree_w0z1", "tree_w0z1_d1", "tree_w0z1_d2", "vein_w0z1", "vein_w0z1_d1", "vein_w0z1_d2", "chest_w0z1", "chest_w0z1_d1", "chest_w0z1_d2"], "1_0": ["map_w1z0", "rock_w1z0", "rock_w1z0_d1", "rock_w1z0_d2", "tree_w1z0", "tree_w1z0_d1", "tree_w1z0_d2", "vein_w1z0", "vein_w1z0_d1", "vein_w1z0_d2", "chest_w1z0", "chest_w1z0_d1", "chest_w1z0_d2", "water_w1z0"], "1_1": ["map_w1z1", "rock_w1z1", "rock_w1z1_d1", "rock_w1z1_d2", "tree_w1z1", "tree_w1z1_d1", "tree_w1z1_d2", "vein_w1z1", "vein_w1z1_d1", "vein_w1z1_d2", "chest_w1z1", "chest_w1z1_d1", "chest_w1z1_d2"], "2_0": ["map_w2z0", "rock_w2z0", "rock_w2z0_d1", "rock_w2z0_d2", "tree_w2z0", "tree_w2z0_d1", "tree_w2z0_d2", "vein_w2z0", "vein_w2z0_d1", "vein_w2z0_d2", "chest_w2z0", "chest_w2z0_d1", "chest_w2z0_d2", "water_w2z0"], "2_1": ["map_w2z1", "rock_w2z1", "rock_w2z1_d1", "rock_w2z1_d2", "tree_w2z1", "tree_w2z1_d1", "tree_w2z1_d2", "vein_w2z1", "vein_w2z1_d1", "vein_w2z1_d2", "chest_w2z1", "chest_w2z1_d1", "chest_w2z1_d2"], "3_0": ["map_w3z0", "rock_w3z0", "rock_w3z0_d1", "rock_w3z0_d2", "tree_w3z0", "tree_w3z0_d1", "tree_w3z0_d2", "vein_w3z0", "vein_w3z0_d1", "vein_w3z0_d2", "chest_w3z0", "chest_w3z0_d1", "chest_w3z0_d2"], "3_1": ["map_w3z1", "rock_w3z1", "rock_w3z1_d1", "rock_w3z1_d2", "tree_w3z1", "tree_w3z1_d1", "tree_w3z1_d2", "vein_w3z1", "vein_w3z1_d1", "vein_w3z1_d2", "chest_w3z1", "chest_w3z1_d1", "chest_w3z1_d2"], "4_0": ["map_w4z0", "rock_w4z0", "rock_w4z0_d1", "rock_w4z0_d2", "tree_w4z0", "tree_w4z0_d1", "tree_w4z0_d2", "vein_w4z0", "vein_w4z0_d1", "vein_w4z0_d2", "chest_w4z0", "chest_w4z0_d1", "chest_w4z0_d2"], "4_1": ["map_w4z1", "rock_w4z1", "rock_w4z1_d1", "rock_w4z1_d2", "tree_w4z1", "tree_w4z1_d1", "tree_w4z1_d2", "vein_w4z1", "vein_w4z1_d1", "vein_w4z1_d2", "chest_w4z1", "chest_w4z1_d1", "chest_w4z1_d2"], "0_2": ["map_w0z2", "rock_w0z2", "rock_w0z2_d1", "rock_w0z2_d2", "tree_w0z2", "tree_w0z2_d1", "tree_w0z2_d2", "vein_w0z2", "vein_w0z2_d1", "vein_w0z2_d2", "chest_w0z2", "chest_w0z2_d1", "chest_w0z2_d2", "water_w0z2"], "1_2": ["map_w1z2", "rock_w1z2", "rock_w1z2_d1", "rock_w1z2_d2", "tree_w1z2", "tree_w1z2_d1", "tree_w1z2_d2", "vein_w1z2", "vein_w1z2_d1", "vein_w1z2_d2", "chest_w1z2", "chest_w1z2_d1", "chest_w1z2_d2", "water_w1z2"], "2_2": ["map_w2z2", "rock_w2z2", "rock_w2z2_d1", "rock_w2z2_d2", "tree_w2z2", "tree_w2z2_d1", "tree_w2z2_d2", "vein_w2z2", "vein_w2z2_d1", "vein_w2z2_d2", "chest_w2z2", "chest_w2z2_d1", "chest_w2z2_d2"], "3_2": ["map_w3z2", "rock_w3z2", "rock_w3z2_d1", "rock_w3z2_d2", "tree_w3z2", "tree_w3z2_d1", "tree_w3z2_d2", "vein_w3z2", "vein_w3z2_d1", "vein_w3z2_d2", "chest_w3z2", "chest_w3z2_d1", "chest_w3z2_d2"], "4_2": ["map_w4z2", "rock_w4z2", "rock_w4z2_d1", "rock_w4z2_d2", "tree_w4z2", "tree_w4z2_d1", "tree_w4z2_d2", "vein_w4z2", "vein_w4z2_d1", "vein_w4z2_d2", "chest_w4z2", "chest_w4z2_d1", "chest_w4z2_d2"], "abyss": ["fx_spark_abyss", "map_abyss", "rock_abyss", "rock_abyss_d1", "rock_abyss_d2", "tree_abyss", "tree_abyss_d1", "tree_abyss_d2", "vein_abyss", "vein_abyss_d1", "vein_abyss_d2", "chest_abyss", "chest_abyss_d1", "chest_abyss_d2"], "colossus": ["map_colossus"], "trails_0": ["trail_w0t0", "trail_w0t1", "trail_w0t2"], "trails_1": ["trail_w1t0", "trail_w1t1", "trail_w1t2"], "trails_2": ["trail_w2t0", "trail_w2t1", "trail_w2t2"], "trails_3": ["trail_w3t0", "trail_w3t1", "trail_w3t2"], "trails_4": ["trail_w4t0", "trail_w4t1", "trail_w4t2"] };
-var HD_HEROES = { "fw": 64, "fh": 80, "lw": 16, "lh": 20, "pivot": 0.7, "fieldScale": 4, "palettes": 8, "rarities": 5, "idleFrame": 18, "roles": ["attacker", "support", "collector", "specialist"], "frames": 33, "standUp": 31, "standSide": 32, "anims": { "walk_down": [0, 6, 12], "walk_up": [6, 6, 12], "walk_side": [12, 6, 12], "idle": [18, 4, 6, [0, 0, 0, 1, 2, 2, 2, 2, 1, 0, 0, 0, 1, 2, 2, 2, 2, 1, 0, 3, 0, 0]], "plant": [22, 3, 12], "cheer": [25, 4, 10], "tired": [29, 2, 3] }, "recolor": [[], [[1313802, 526348], [1981050, 3809296], [2758672, 1184288], [3038384, 5911576], [4466712, 1973808], [4858904, 3808272], [4884184, 8014886], [6175266, 2894916], [7231409, 8276082], [7826385, 9524087], [8015920, 4210780], [8670327, 7227013], [8931959, 8275314], [8946920, 10772863], [9062960, 6961184], [9091312, 10119742], [10119748, 5921400], [11379190, 12022669], [12745302, 10115638], [13532316, 12020361], [13596254, 11886922], [15111602, 13664154], [15307127, 13662301], [15377532, 12877396], [15641287, 14717873], [16304288, 14721146]], [[1313802, 3810312], [2758672, 6965780], [4466712, 10122276], [4858904, 5122592], [6175266, 13147194], [8015920, 15254624], [8670327, 12024190], [8931959, 9063804], [9062960, 9721930], [10119748, 16442522], [12745302, 13668472], [13532316, 14125488], [13596254, 14189684], [15111602, 15508424], [15307127, 15704464], [15377532, 16039074], [15641287, 15906012], [16304288, 16767172]], [[1313802, 526348], [1981050, 3809296], [2758672, 1184288], [3038384, 5911576], [4466712, 1973808], [4858904, 2757642], [4884184, 8014886], [6175266, 2894916], [7231409, 8276082], [7826385, 9524087], [8015920, 4210780], [8670327, 7227013], [8931959, 7684207], [8946920, 10772863], [9062960, 5122068], [9091312, 10119742], [10119748, 5921400], [11379190, 12022669], [12745302, 7618590], [13532316, 10508923], [13596254, 10244154], [15111602, 11823749], [15307127, 11690310], [15377532, 9853488], [15641287, 13007763], [16304288, 11827272]], [[1313802, 2755590], [1981050, 1722916], [2758672, 5904908], [3038384, 2782264], [4466712, 9055764], [4884184, 4497488], [6175266, 11814430], [7231409, 7102590], [7826385, 7698826], [8015920, 14181422], [8670327, 11358325], [8946920, 8688536], [9091312, 8178820], [10119748, 15764562], [11379190, 10857911]], [[1981050, 3809296], [3038384, 5911576], [4858904, 3808272], [4884184, 8014886], [7231409, 8276082], [7826385, 9524087], [8931959, 8275314], [8946920, 10772863], [9062960, 6961184], [9091312, 10119742], [11379190, 12022669], [12745302, 10115638], [13532316, 12020361], [13596254, 11886922], [15111602, 13664154], [15307127, 13662301], [15377532, 12877396], [15641287, 14717873], [16304288, 14721146]], [[1981050, 1722916], [3038384, 2782264], [4858904, 5122592], [4884184, 4497488], [7231409, 7102590], [7826385, 7698826], [8931959, 9063804], [8946920, 8688536], [9062960, 9721930], [9091312, 8178820], [11379190, 10857911], [12745302, 13668472], [13532316, 14125488], [13596254, 14189684], [15111602, 15508424], [15307127, 15704464], [15377532, 16039074], [15641287, 15906012], [16304288, 16767172]], [[1313802, 3810312], [1981050, 3809296], [2758672, 6965780], [3038384, 5911576], [4466712, 10122276], [4858904, 2757642], [4884184, 8014886], [6175266, 13147194], [7231409, 8276082], [7826385, 9524087], [8015920, 15254624], [8670327, 12024190], [8931959, 7684207], [8946920, 10772863], [9062960, 5122068], [9091312, 10119742], [10119748, 16442522], [11379190, 12022669], [12745302, 7618590], [13532316, 10508923], [13596254, 10244154], [15111602, 11823749], [15307127, 11690310], [15377532, 9853488], [15641287, 13007763], [16304288, 11827272]]], "sheets": { "attacker": [0, 1, 2, 3, 4], "support": [0, 1, 2, 3, 4], "collector": [0, 1, 2, 3, 4], "specialist": [0, 1, 2, 3, 4] } };
+var HD_HEROES = { "fw": 64, "fh": 80, "lw": 16, "lh": 20, "pivot": 0.7, "fieldScale": 4, "palettes": 8, "rarities": 5, "idleFrame": 18, "roles": ["attacker", "support", "collector", "specialist"], "frames": 33, "cols": 17, "standUp": 31, "standSide": 32, "anims": { "walk_down": [0, 6, 12], "walk_up": [6, 6, 12], "walk_side": [12, 6, 12], "idle": [18, 4, 6, [0, 0, 0, 1, 2, 2, 2, 2, 1, 0, 0, 0, 1, 2, 2, 2, 2, 1, 0, 3, 0, 0]], "plant": [22, 3, 12], "cheer": [25, 4, 10], "tired": [29, 2, 3] }, "recolor": [[], [[1313802, 526348], [1981050, 3809296], [2758672, 1184288], [3038384, 5911576], [4466712, 1973808], [4858904, 3808272], [4884184, 8014886], [6175266, 2894916], [7231409, 8276082], [7826385, 9524087], [8015920, 4210780], [8670327, 7227013], [8931959, 8275314], [8946920, 10772863], [9062960, 6961184], [9091312, 10119742], [10119748, 5921400], [11379190, 12022669], [12745302, 10115638], [13532316, 12020361], [13596254, 11886922], [15111602, 13664154], [15307127, 13662301], [15377532, 12877396], [15641287, 14717873], [16304288, 14721146]], [[1313802, 3810312], [2758672, 6965780], [4466712, 10122276], [4858904, 5122592], [6175266, 13147194], [8015920, 15254624], [8670327, 12024190], [8931959, 9063804], [9062960, 9721930], [10119748, 16442522], [12745302, 13668472], [13532316, 14125488], [13596254, 14189684], [15111602, 15508424], [15307127, 15704464], [15377532, 16039074], [15641287, 15906012], [16304288, 16767172]], [[1313802, 526348], [1981050, 3809296], [2758672, 1184288], [3038384, 5911576], [4466712, 1973808], [4858904, 2757642], [4884184, 8014886], [6175266, 2894916], [7231409, 8276082], [7826385, 9524087], [8015920, 4210780], [8670327, 7227013], [8931959, 7684207], [8946920, 10772863], [9062960, 5122068], [9091312, 10119742], [10119748, 5921400], [11379190, 12022669], [12745302, 7618590], [13532316, 10508923], [13596254, 10244154], [15111602, 11823749], [15307127, 11690310], [15377532, 9853488], [15641287, 13007763], [16304288, 11827272]], [[1313802, 2755590], [1981050, 1722916], [2758672, 5904908], [3038384, 2782264], [4466712, 9055764], [4884184, 4497488], [6175266, 11814430], [7231409, 7102590], [7826385, 7698826], [8015920, 14181422], [8670327, 11358325], [8946920, 8688536], [9091312, 8178820], [10119748, 15764562], [11379190, 10857911]], [[1981050, 3809296], [3038384, 5911576], [4858904, 3808272], [4884184, 8014886], [7231409, 8276082], [7826385, 9524087], [8931959, 8275314], [8946920, 10772863], [9062960, 6961184], [9091312, 10119742], [11379190, 12022669], [12745302, 10115638], [13532316, 12020361], [13596254, 11886922], [15111602, 13664154], [15307127, 13662301], [15377532, 12877396], [15641287, 14717873], [16304288, 14721146]], [[1981050, 1722916], [3038384, 2782264], [4858904, 5122592], [4884184, 4497488], [7231409, 7102590], [7826385, 7698826], [8931959, 9063804], [8946920, 8688536], [9062960, 9721930], [9091312, 8178820], [11379190, 10857911], [12745302, 13668472], [13532316, 14125488], [13596254, 14189684], [15111602, 15508424], [15307127, 15704464], [15377532, 16039074], [15641287, 15906012], [16304288, 16767172]], [[1313802, 3810312], [1981050, 3809296], [2758672, 6965780], [3038384, 5911576], [4466712, 10122276], [4858904, 2757642], [4884184, 8014886], [6175266, 13147194], [7231409, 8276082], [7826385, 9524087], [8015920, 15254624], [8670327, 12024190], [8931959, 7684207], [8946920, 10772863], [9062960, 5122068], [9091312, 10119742], [10119748, 16442522], [11379190, 12022669], [12745302, 7618590], [13532316, 10508923], [13596254, 10244154], [15111602, 11823749], [15307127, 11690310], [15377532, 9853488], [15641287, 13007763], [16304288, 11827272]]], "sheets": { "attacker": [0, 1, 2, 3, 4], "support": [0, 1, 2, 3, 4], "collector": [0, 1, 2, 3, 4], "specialist": [0, 1, 2, 3, 4] } };
+
+// src/config/ritualArt.js
+var RITUAL_ART = { "forja": { "bg": "assets/ui/ritual/forja.jpg", "res": 2, "stage": [0.513, 0.4], "slot": 170, "npc": [0.86, 0.97], "accent": 14711354, "dark": 1707530, "npcSheet": { "file": "assets/ui/ritual/forja_npc.png", "fw": 506, "fh": 579, "frames": 8, "res": 1.5 } }, "gemas": { "bg": "assets/ui/ritual/gemas.jpg", "res": 2, "stage": [0.5, 0.4], "gemIn": 0.3, "gemOut": 0.545, "gemX": 0.486, "gemGap": 104, "gemSize": 112, "npc": [0.86, 0.97], "accent": 3852456, "dark": 662038, "npcSheet": { "file": "assets/ui/ritual/gemas_npc.png", "fw": 471, "fh": 582, "frames": 8, "res": 1.5 } }, "camara": { "bg": "assets/ui/ritual/camara.jpg", "res": 2, "stage": [0.333, 0.581], "ring": 152, "npcH": 330, "npc": [0.79, 0.94], "npcGrid": [6, 3], "npcRes": 1.2, "accent": 9091312, "dark": 660004, "npcSheet": { "file": "assets/ui/ritual/camara_npc.png", "fw": 396, "fh": 432, "frames": 18, "res": 1.2 } } };
 
 // src/art/hd.js
 var PAINTED = new Set(HD_PAINTED || []);
@@ -830,6 +833,10 @@ function fitFrame(texture, lw, lh, pivotY, f = texture.get()) {
   texture.customData.hd = true;
 }
 var custom = new Set(ASSET_MANIFEST.filter((a) => a.file).map((a) => a.key));
+for (const m of HD_MANIFEST) {
+  const b = /^boss_w(\d)$/.exec(m[0]);
+  if (b && HD_GROUPS) HD_GROUPS[`boss_${b[1]}`] = [m[0]];
+}
 var grouped = new Set(Object.values(HD_GROUPS || {}).flat());
 var MANIFEST = new Map(HD_MANIFEST.map((m) => [m[0], m]));
 var loaded = /* @__PURE__ */ new Set();
@@ -837,6 +844,7 @@ var hdEnabled = false;
 var heroGroup = (role, r) => `hero_${role}_${r}`;
 for (const role of HD_HEROES.roles) for (const r of HD_HEROES.sheets?.[role] || [0]) HD_GROUPS[heroGroup(role, r)] = [`hc_${role}_r${r}`];
 var portraitWait = /* @__PURE__ */ new Map();
+var OLD_RITUAL = /^(?:room|npc)_(forja|gemas|camara)(?:_fx)?$/;
 function loadHd(scene, firstGroup, ownedHeroes = []) {
   scene.hdOn = scene.sys.game.renderer.type === Phaser.WEBGL;
   hdEnabled = scene.hdOn;
@@ -845,6 +853,7 @@ function loadHd(scene, firstGroup, ownedHeroes = []) {
   for (const m of HD_MANIFEST) {
     const key = m[0];
     if (custom.has(key) || grouped.has(key) && !first.has(key)) continue;
+    if (OLD_RITUAL.test(key) && RITUAL_ART?.[key.replace(OLD_RITUAL, "$1")]) continue;
     loadEntry(scene, m);
   }
   if (first.size) loaded.add(firstGroup);
@@ -891,7 +900,7 @@ function buildHero(scene, h) {
   if (scene.textures.exists(key)) return key;
   const src = scene.textures.exists(baseKey(roleOf(h), h.rarity || 0)) && scene.textures.get(baseKey(roleOf(h), h.rarity || 0)).getSourceImage();
   if (!src || !src.width) return null;
-  const fw = Math.round(src.width / H.frames), fh = src.height;
+  const { fw, fh, cols } = heroGrid(src);
   const painted = fw > H.fw;
   const map = painted ? [] : H.recolor[h.palette || 0] || [];
   const canvas = document.createElement("canvas");
@@ -917,7 +926,7 @@ function buildHero(scene, h) {
   const tex = scene.textures.addCanvas(key, canvas);
   tex.setFilter(painted ? Phaser.Textures.FilterMode.LINEAR : Phaser.Textures.FilterMode.NEAREST);
   for (let i = 0; i < H.frames; i++) {
-    tex.add(i, 0, i * fw, 0, fw, fh);
+    tex.add(i, 0, i % cols * fw, Math.floor(i / cols) * fh, fw, fh);
     fitFrame(tex, H.lw, H.lh, H.pivot, tex.get(i));
   }
   for (const [name, [start, count, rate, order]] of Object.entries(H.anims)) {
@@ -926,16 +935,22 @@ function buildHero(scene, h) {
   }
   return key;
 }
+function heroGrid(src) {
+  const H = HD_HEROES;
+  const cols = H.cols && src.width < src.height * H.frames * 0.5 ? H.cols : H.frames;
+  const rows = Math.ceil(H.frames / cols);
+  return { cols, fw: Math.round(src.width / cols), fh: Math.round(src.height / rows) };
+}
 function setupPainted(scene, key) {
   if (!scene.textures.exists(key)) return null;
   const tex = scene.textures.get(key);
   if (tex.has(0)) return key;
   const H = HD_HEROES;
   const src = tex.getSourceImage();
-  const fw = Math.round(src.width / H.frames), fh = src.height;
+  const { fw, fh, cols } = heroGrid(src);
   tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
   for (let i = 0; i < H.frames; i++) {
-    tex.add(i, 0, i * fw, 0, fw, fh);
+    tex.add(i, 0, i % cols * fw, Math.floor(i / cols) * fh, fw, fh);
     fitFrame(tex, H.lw, H.lh, H.pivot, tex.get(i));
   }
   for (const [name, [start, count, rate, order]] of Object.entries(H.anims)) {
@@ -986,8 +1001,8 @@ function setupHd(scene) {
   if (!scene.hdOn) return;
   for (const role of HD_HEROES.roles) {
     const k = baseKey(role, 0);
-    const w = scene.textures.exists(k) && scene.textures.get(k).getSourceImage().width;
-    if (w && w / HD_HEROES.frames > HD_HEROES.fw) paintedRoles.add(role);
+    const src = scene.textures.exists(k) && scene.textures.get(k).getSourceImage();
+    if (src && src.width && heroGrid(src).fw > HD_HEROES.fw) paintedRoles.add(role);
   }
   for (const m of HD_MANIFEST) {
     if (custom.has(m[0]) || !scene.textures.exists(m[0])) continue;
@@ -1015,7 +1030,7 @@ function loadEntry(scene, m, as = m[0]) {
   if (fw) scene.load.spritesheet(as, `assets/hd/${key}.png`, { frameWidth: fw, frameHeight: fh });
   else scene.load.image(as, `assets/hd/${key}.png`);
 }
-var isLegacy = (scene, k) => scene.textures.exists(k) && !!scene.textures.get(k).customData?.legacy;
+var isLegacy = (scene, k) => scene.textures.exists(k) && (!!scene.textures.get(k).customData?.legacy || /^boss_w\d$/.test(k) && !scene.textures.get(k).customData?.hd);
 var frameKey = (f) => Array.isArray(f) ? f[0] : f;
 var frameDef = (f) => Array.isArray(f) ? { key: f[0], frame: f[1] } : { key: f };
 var groupLoaded = (g) => !hdEnabled || !HD_GROUPS?.[g] || loaded.has(g);
@@ -1029,8 +1044,12 @@ function ensureGroup(scene, g, cb) {
   }
   if (cb) waiters.set(g, [...waiters.get(g) || [], cb]);
   const i = queue.indexOf(g);
-  if (i > 0) queue.splice(i, 1);
-  if (i !== 0) queue.unshift(g);
+  const front = busy ? 1 : 0;
+  if (i === 0 && busy) return;
+  if (i !== front) {
+    if (i >= 0) queue.splice(i, 1);
+    queue.splice(front, 0, g);
+  }
   pump(scene);
 }
 function prefetchGroups(scene, order) {
@@ -1045,7 +1064,8 @@ function pump(scene) {
   busy = true;
   const done = () => {
     busy = false;
-    queue.shift();
+    const qi = queue.indexOf(g);
+    if (qi >= 0) queue.splice(qi, 1);
     const swapped = /* @__PURE__ */ new Set();
     for (const k of swap) {
       if (!scene.textures.exists(`${k}@hd`)) continue;
@@ -1059,10 +1079,14 @@ function pump(scene) {
       if (m && scene.textures.exists(k) && !scene.textures.get(k).customData?.hd) fitEntry(scene, m);
     }
     if (swapped.size) {
+      for (const a of [...scene.anims.anims.values()]) {
+        if (a.frames.some((f) => swapped.has(f.frame?.texture))) scene.anims.remove(a.key);
+      }
       const walk = (list) => list.forEach((o) => {
         if (o.list) walk(o.list);
         if (o.texture && swapped.has(o.texture)) {
           const fk = o.texture.key.replace("@old", "");
+          o.anims?.stop();
           o.setTexture(fk);
         }
       });
@@ -6793,6 +6817,10 @@ var BattleScene = class extends Phaser.Scene {
         this.setAmbience();
       });
     }
+    const bossG = `boss_${world}`;
+    if (!groupLoaded(bossG)) ensureGroup(this, bossG, () => {
+      if (this.themeWorld === world) this.refreshObjectArt();
+    });
     if (prev && prev.split("_")[0] === String(world) && economy.mode === "campaign") {
       this.game.events.emit("zone-changed", world, zone);
     }
@@ -7246,7 +7274,7 @@ var BattleScene = class extends Phaser.Scene {
       this.clearBar(o);
     });
     this.applyTheme(economy.arenaWorld, economy.arenaZone, economy.arenaScene);
-    releaseGroups(this, /* @__PURE__ */ new Set([this.themeKey, ...this.prefetchOrder()]));
+    releaseGroups(this, /* @__PURE__ */ new Set([this.themeKey, ...this.prefetchOrder(), `boss_${this.themeWorld}`, `boss_${economy.world}`]));
     if (this.stageBuiltOnce) prefetchGroups(this, this.prefetchOrder());
     this.stageBuiltOnce = true;
     const objs = this.grid.generate(economy.world, economy.stage, economy.difficulty, this.stageOptions());
@@ -7447,52 +7475,68 @@ var BattleScene = class extends Phaser.Scene {
   }
   // ---------- Dano e destruição ----------
   // Número de dano subindo do objeto. Crítico: maior, laranja, com "CRÍTICO" em cima e um pulo.
-  showDamage(o, dmg, crit) {
-    if (!o.sprite) return;
-    this.dmgTexts = this.dmgTexts || 0;
-    if (!crit && this.dmgTexts > 36) return;
-    const p = o.type === "boss" ? o.sprite.getCenter() : this.grid.toWorld(o.x, o.y);
-    const x = p.x + Phaser.Math.Between(-10, 10), y = p.y - 18;
-    const n = dmg >= 100 ? fmt(dmg) : dmg >= 10 ? String(Math.round(dmg)) : (Math.round(dmg * 10) / 10).toString().replace(".", ",");
-    const t = this.add.text(x, y, crit ? `${n}!` : n, {
-      fontFamily: FONT,
-      fontStyle: "bold",
-      fontSize: fs(crit ? 32 : 23),
-      color: crit ? "#ffb040" : "#fff4d6",
-      stroke: crit ? "#5a0e04" : "#12081c",
-      strokeThickness: crit ? 7 : 5
-    }).setOrigin(0.5).setDepth(3150);
-    this.dmgTexts += 1;
-    const parts = [t];
-    if (crit) {
-      const tag = this.add.text(x, y - 26, "CR\xCDTICO", {
+  // Os textos são reaproveitados (pool): criar e destruir um texto por golpe gerava centenas de texturas
+  // por minuto e pesava na memória do celular.
+  dmgText(crit) {
+    this.dmgPool = this.dmgPool || { n: [], c: [], t: [] };
+    const list = crit ? this.dmgPool.c : this.dmgPool.n;
+    let t = list.find((x) => !x.visible);
+    if (!t) {
+      if (list.length >= (crit ? 12 : 30)) return null;
+      t = this.add.text(0, 0, "", {
+        fontFamily: FONT,
+        fontStyle: "bold",
+        fontSize: fs(crit ? 32 : 23),
+        color: crit ? "#ffb040" : "#fff4d6",
+        stroke: crit ? "#5a0e04" : "#12081c",
+        strokeThickness: crit ? 7 : 5
+      }).setOrigin(0.5).setDepth(3150).setVisible(false);
+      list.push(t);
+    }
+    return t;
+  }
+  critTag() {
+    const list = this.dmgPool.t;
+    let t = list.find((x) => !x.visible);
+    if (!t) {
+      if (list.length >= 12) return null;
+      t = this.add.text(0, 0, "CR\xCDTICO", {
         fontFamily: FONT,
         fontStyle: "bold",
         fontSize: fs(15),
         color: "#ff6a3a",
         stroke: "#2a0602",
         strokeThickness: 5
-      }).setOrigin(0.5).setDepth(3151);
-      parts.push(tag);
-      t.setScale(0.4);
-      tag.setScale(0.6);
-      this.tweens.add({ targets: parts, scale: 1.15, duration: 140, ease: "Back.easeOut", yoyo: false });
+      }).setOrigin(0.5).setDepth(3151).setVisible(false);
+      list.push(t);
     }
-    this.tweens.add({
-      targets: parts,
-      y: `-=${crit ? 62 : 40}`,
-      duration: crit ? 900 : 650,
-      ease: "Quad.easeOut"
-    });
+    return t;
+  }
+  showDamage(o, dmg, crit) {
+    if (!o.sprite) return;
+    const t = this.dmgText(crit);
+    if (!t) return;
+    const p = o.type === "boss" ? o.sprite.getCenter() : this.grid.toWorld(o.x, o.y);
+    const x = p.x + Phaser.Math.Between(-10, 10), y = p.y - 18;
+    const n = dmg >= 100 ? fmt(dmg) : dmg >= 10 ? String(Math.round(dmg)) : (Math.round(dmg * 10) / 10).toString().replace(".", ",");
+    t.setText(crit ? `${n}!` : n).setPosition(x, y).setAlpha(1).setScale(1).setVisible(true);
+    const parts = [t];
+    if (crit) {
+      const tag = this.critTag();
+      if (tag) {
+        tag.setPosition(x, y - 26).setAlpha(1).setScale(0.6).setVisible(true);
+        parts.push(tag);
+      }
+      t.setScale(0.4);
+      this.tweens.add({ targets: parts, scale: 1.15, duration: 140, ease: "Back.easeOut" });
+    }
+    this.tweens.add({ targets: parts, y: `-=${crit ? 62 : 40}`, duration: crit ? 900 : 650, ease: "Quad.easeOut" });
     this.tweens.add({
       targets: parts,
       alpha: 0,
       delay: crit ? 520 : 360,
       duration: crit ? 380 : 290,
-      onComplete: () => {
-        parts.forEach((q) => q.destroy());
-        this.dmgTexts -= 1;
-      }
+      onComplete: () => parts.forEach((q) => q.setVisible(false))
     });
   }
   damageObject(o, dmg, owner, crit = false) {
@@ -9354,9 +9398,6 @@ function gemEffect(key) {
   return g ? attrText(GEMS[g.type].attr, gemValue(g.type, g.lvl)) : "";
 }
 
-// src/config/ritualArt.js
-var RITUAL_ART = { "forja": { "bg": "assets/ui/ritual/forja.jpg", "res": 2, "stage": [0.513, 0.4], "slot": 170, "npc": [0.86, 0.97], "accent": 14711354, "dark": 1707530, "npcSheet": { "file": "assets/ui/ritual/forja_npc.png", "fw": 672, "fh": 770, "frames": 8, "res": 2 } }, "gemas": { "bg": "assets/ui/ritual/gemas.jpg", "res": 2, "stage": [0.5, 0.4], "gemIn": 0.3, "gemOut": 0.545, "gemX": 0.486, "gemGap": 104, "gemSize": 112, "npc": [0.86, 0.97], "accent": 3852456, "dark": 662038, "npcSheet": { "file": "assets/ui/ritual/gemas_npc.png", "fw": 625, "fh": 773, "frames": 8, "res": 2 } }, "camara": { "bg": "assets/ui/ritual/camara.jpg", "res": 2, "stage": [0.333, 0.581], "ring": 152, "npcH": 330, "npc": [0.79, 0.94], "npcGrid": [6, 3], "npcRes": 1.5, "accent": 9091312, "dark": 660004, "npcSheet": { "file": "assets/ui/ritual/camara_npc.png", "fw": 493, "fh": 538, "frames": 18, "res": 1.5 } } };
-
 // src/ui/RitualPanel.js
 var W2 = BALANCE.screen.width;
 var TOP = 84;
@@ -9441,6 +9482,20 @@ var RitualPanel = class extends Panel {
       this.bag.setVisible(false);
       this.refresh();
     };
+    this.onClosed = () => this.releaseArt();
+  }
+  // Ao fechar: solta o cenário e o personagem da memória (garantido mesmo se a animação de fechar for cortada).
+  releaseArt() {
+    if (this.isOpen) return;
+    if (this.breath) {
+      this.breath.stop();
+      this.breath = null;
+    }
+    this.freeRoomArt(null);
+  }
+  close() {
+    super.close();
+    this.scene.time.delayedCall(400, () => this.releaseArt());
   }
   // ---------- peças comuns ----------
   // Espaço da bancada: moldura com o brilho da raridade, ícone e "+" quando vazio. Tocar abre a Mochila.
@@ -9545,9 +9600,25 @@ var RitualPanel = class extends Panel {
     s.load.once("complete", done);
     s.load.start();
   }
+  // Libera da memória as salas pintadas que não estão na tela (cenário + personagem ≈ 15–25 MB cada no celular).
+  freeRoomArt(keep = null) {
+    const s = this.scene;
+    for (const v of Object.keys(RITUAL_ART || {})) {
+      if (v === keep) continue;
+      const bgKey = `ritual_${v}`, npcKey = `ritual_${v}_npc`;
+      if (this.paintBg.texture?.key === bgKey) this.paintBg.setTexture("__WHITE").setVisible(false);
+      if (this.npc.texture?.key === npcKey) {
+        this.npc.stop();
+        this.npc.setTexture("__WHITE").setVisible(false);
+      }
+      [`${npcKey}_idle`, `${npcKey}_cheer`].forEach((a) => s.anims.exists(a) && s.anims.remove(a));
+      [bgKey, npcKey].forEach((k) => s.textures.exists(k) && s.textures.remove(k));
+    }
+  }
   // Mostra a sala pintada (se existe) ou a antiga; aplica as cores e a posição da bancada.
   applyRoom() {
     const view = this.view;
+    this.freeRoomArt(view);
     const art = this.roomArt(view);
     const accent = art?.accent ?? COL.gold;
     const dark = art?.dark ?? 1969970;
@@ -17603,7 +17674,14 @@ ${STR.revealAllLeft(left)}` : "");
       this.goldPending = 0;
       if (!amount || !this.goldText) return;
       const x = this.goldText.x + Math.min(this.goldText.displayWidth, GOLD_TEXT_W) / 2;
-      const t = txt(this, x, TOP_CY + 58, `+${fmt(amount)}`, 24, TXT.gold, true).setOrigin(0.5).setStroke("#12081c", 6).setDepth(160).setAlpha(0);
+      this.goldGainPool = this.goldGainPool || [];
+      let t = this.goldGainPool.find((q) => !q.visible);
+      if (!t) {
+        if (this.goldGainPool.length >= 4) return;
+        t = txt(this, 0, 0, "", 24, TXT.gold, true).setOrigin(0.5).setStroke("#12081c", 6).setDepth(160);
+        this.goldGainPool.push(t);
+      }
+      t.setText(`+${fmt(amount)}`).setPosition(x, TOP_CY + 58).setScale(1).setAlpha(0).setVisible(true);
       this.tweens.add({ targets: t, alpha: 1, y: TOP_CY + 46, duration: 160, ease: "Quad.easeOut" });
       this.tweens.add({
         targets: t,
@@ -17614,7 +17692,7 @@ ${STR.revealAllLeft(left)}` : "");
         duration: 380,
         ease: "Cubic.easeIn",
         onComplete: () => {
-          t.destroy();
+          t.setVisible(false);
           this.pop(this.coinIcon);
           this.popGold();
         }
