@@ -9355,7 +9355,7 @@ function gemEffect(key) {
 }
 
 // src/config/ritualArt.js
-var RITUAL_ART = { "forja": { "bg": "assets/ui/ritual/forja.jpg", "res": 2, "stage": [0.47, 0.38], "slot": 170, "npc": [0.8, 0.97], "accent": 14711354, "dark": 1707530, "npcSheet": { "file": "assets/ui/ritual/forja_npc.png", "fw": 552, "fh": 775, "frames": 8, "res": 2 } } };
+var RITUAL_ART = { "forja": { "bg": "assets/ui/ritual/forja.jpg", "res": 2, "stage": [0.47, 0.38], "slot": 170, "npc": [0.8, 0.97], "accent": 14711354, "dark": 1707530, "npcSheet": { "file": "assets/ui/ritual/forja_npc.png", "fw": 552, "fh": 775, "frames": 8, "res": 2 } }, "gemas": { "bg": "assets/ui/ritual/gemas.jpg", "res": 2, "stage": [0.5, 0.4], "gemIn": 0.29, "gemOut": 0.62, "npc": [0.855, 0.97], "accent": 3852456, "dark": 662038, "npcSheet": { "file": "assets/ui/ritual/gemas_npc.png", "fw": 625, "fh": 773, "frames": 8, "res": 2 } } };
 
 // src/ui/RitualPanel.js
 var W2 = BALANCE.screen.width;
@@ -9534,6 +9534,8 @@ var RitualPanel = class extends Panel {
     this.cards[view].forEach((c) => c.setStrokeStyle(3, accent).setFillStyle(cardFill));
     const btnFill = art ? lift(dark, 2.6) : COL.card;
     [this.fBagBtn, this.gBagBtn, this.aClearBtn, this.fInfo].forEach((b) => b?.setColors(btnFill, art ? accent : COL.border));
+    const hot = art ? lift(accent, 0.62) : COL.royal;
+    [this.gemAllBtn, this.aAutoBtn].forEach((b) => b?.setColors(hot, art ? accent : COL.royalBorder));
     this.sparks.setParticleTint?.(accent);
     const painted = !!art && this.scene.textures.exists(`ritual_${view}`);
     this.room.setVisible(!painted);
@@ -9549,6 +9551,22 @@ var RitualPanel = class extends Panel {
     } else if (this.room.setRoom(view)) {
       const k = ROOM_H / 360;
       this.room.setScale(k).setX((W2 - 672 * k) / 2);
+    }
+    if (view === "gemas") {
+      const yi = painted && art.gemIn ? TOP + art.gemIn * ROOM_H : 250;
+      const yo = painted && art.gemOut ? TOP + art.gemOut * ROOM_H : 452;
+      const dx = painted ? -26 : 0;
+      this.gIn.forEach((sl, k) => {
+        sl.c.setPosition(W2 / 2 + dx + (k - 1) * 146, yi);
+        sl.bg.setFillStyle(1182238, painted ? 0.5 : 1);
+      });
+      this.gOut.c.setPosition(W2 / 2 + dx, yo);
+      this.gArrow.setX(W2 / 2 + dx);
+      this.gOutLvl.setX(W2 / 2 + dx - 96);
+      this.gOut.bg.setFillStyle(1182238, painted ? 0.5 : 1);
+      this.gArrow.setY((yi + yo) / 2 + 6);
+      this.gOutLvl.setY(yo);
+      this.gHint.setY(painted ? TOP + ROOM_H - 30 : 566);
     }
     if (view === "forja") {
       const sx = painted ? art.stage[0] * W2 : W2 / 2;
@@ -9806,7 +9824,7 @@ var RitualPanel = class extends Panel {
     this.gIn = [-1, 0, 1].map((k) => this.slot(s, v, W2 / 2 + k * 150, 250, 124, () => this.openGemBag()));
     this.gArrow = bigText(s, W2 / 2, 350, "\u25BC", 34, "#ffe27a");
     this.gOut = this.slot(s, v, W2 / 2, 452, 150, () => this.openGemBag());
-    this.gOutLvl = bigText(s, W2 / 2 + 96, 452, "", 24, "#ffe27a").setOrigin(0, 0.5);
+    this.gOutLvl = bigText(s, W2 / 2 - 96, 452, "", 24, "#ffe27a").setOrigin(1, 0.5);
     this.gHint = txt(s, W2 / 2, 566, STR.ritualTapSlotGem, 20, "#ffe27a", true).setOrigin(0.5).setStroke(STROKE2, 6);
     v.add([this.gArrow, this.gOutLvl, this.gHint]);
     s.tweens.add({ targets: this.gHint, alpha: 0.45, duration: 800, yoyo: true, repeat: -1 });
