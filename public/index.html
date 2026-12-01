@@ -19,11 +19,29 @@
 <body>
   <div id="loading">Carregando…</div>
   <div id="game"></div>
+  <!-- Canvas 2D (letras, molduras, ícones recortados) no processador: o Android apaga os canvas da placa de vídeo
+       quando o jogo vai para o segundo plano e eles voltavam vazios (tela preta sem letras). Se ainda assim
+       algum for apagado, o jogo marca e recarrega ao voltar (main.js). -->
+  <script>
+  (function () {
+    var get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, opts) {
+      if (type === '2d') {
+        opts = Object.assign({}, opts || {}, { willReadFrequently: true });
+        if (!this.__lossWatch) {
+          this.__lossWatch = 1;
+          this.addEventListener('contextlost', function () { window.__canvasLost = 1; if (window.__onCanvasLost) window.__onCanvasLost(); });
+        }
+      }
+      return get.call(this, type, opts);
+    };
+  })();
+  </script>
   <!-- Phaser 3.90 junto do jogo (lib/); se faltar, busca na CDN. -->
   <script src="lib/phaser.min.js"></script>
   <script>window.Phaser || document.write('<script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"><\/script>');</script>
   <!-- Conta e save na nuvem (Supabase), junto do jogo -->
   <script src="lib/supabase.js"></script>
-  <script type="module" src="jogo.js?v=92631eb711"></script>
+  <script type="module" src="jogo.js?v=6b5145d5fd"></script>
 </body>
 </html>
