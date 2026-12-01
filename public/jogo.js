@@ -461,6 +461,26 @@ var BALANCE = {
     gemFromTier: 3
     // a partir desta faixa vem 1 gema (nível 1 + faixa/2)
   },
+  // ---------- Fragmentos Míticos ----------
+  // Só nos desafios difíceis. Juntando `need`, forma 1 herói Mítico da classe que o jogador escolher.
+  mythShards: {
+    need: 100,
+    // Simulador (8 dedicados, 60 dias): 1º Mítico formado ~dia 44–48, 2º ~dia 58–60 (+ os da sorte nas gaiolas).
+    bossFirst: [0, 0, 3, 8, 15],
+    // 1ª vitória num chefe, por dificuldade (Fácil … Inferno)
+    bossRepeat: [0, 0, 0, 0, 0],
+    // vitórias seguintes (repetir chefe não rende: seria só farmar)
+    colossusFromTier: 8,
+    // Colosso: 1 fragmento por faixa a partir da 8ª (por tentativa)
+    abyssFrom: 15,
+    // Abismo: a partir desta profundidade…
+    abyssEvery: 10,
+    // …1 fragmento a cada 10 profundidades…
+    abyssRecord: 1,
+    // …e +1 por profundidade nova de recorde
+    abyssDailyCap: 4
+    // no máximo por dia vindo do Abismo
+  },
   // ---------- Temporadas do Abismo (mensais) ----------
   season: {
     crystalsPerDepth: 2,
@@ -703,10 +723,10 @@ var BALANCE = {
 function pickRes() {
   try {
     const dpr = window.devicePixelRatio || 1;
-    const W29 = BALANCE.screen.width, H = BALANCE.screen.height;
-    const vw = window.innerWidth || W29, vh = window.innerHeight || H;
-    const shown = Math.min(vh, vw * H / W29) * dpr;
-    let r = shown / H;
+    const W30 = BALANCE.screen.width, H2 = BALANCE.screen.height;
+    const vw = window.innerWidth || W30, vh = window.innerHeight || H2;
+    const shown = Math.min(vh, vw * H2 / W30) * dpr;
+    let r = shown / H2;
     r = Math.min(2, Math.max(0.5, r || 2));
     const touch = (navigator.maxTouchPoints || 0) > 0 && Math.min(window.screen?.width || 9999, window.screen?.height || 9999) < 900;
     if (touch) r = Math.min(r, 1.25);
@@ -936,14 +956,14 @@ var heroKey = (h) => {
 var heroAnim = (h, name) => `${heroKey(h)}_${name}`;
 function buildHero(scene, h) {
   const key = heroKey(h);
-  const H = HD_HEROES;
+  const H2 = HD_HEROES;
   if (paintedRoles.has(roleOf(h))) return setupPainted(scene, key);
   if (scene.textures.exists(key)) return key;
   const src = scene.textures.exists(baseKey(roleOf(h), h.rarity || 0)) && scene.textures.get(baseKey(roleOf(h), h.rarity || 0)).getSourceImage();
   if (!src || !src.width) return null;
   const { fw, fh, cols } = heroGrid(src);
-  const painted = fw > H.fw;
-  const map = painted ? [] : H.recolor[h.palette || 0] || [];
+  const painted = fw > H2.fw;
+  const map = painted ? [] : H2.recolor[h.palette || 0] || [];
   const canvas = document.createElement("canvas");
   canvas.width = src.width;
   canvas.height = src.height;
@@ -966,35 +986,35 @@ function buildHero(scene, h) {
   }
   const tex = scene.textures.addCanvas(key, canvas);
   tex.setFilter(painted ? Phaser.Textures.FilterMode.LINEAR : Phaser.Textures.FilterMode.NEAREST);
-  for (let i = 0; i < H.frames; i++) {
+  for (let i = 0; i < H2.frames; i++) {
     tex.add(i, 0, i % cols * fw, Math.floor(i / cols) * fh, fw, fh);
-    fitFrame(tex, H.lw, H.lh, H.pivot, tex.get(i));
+    fitFrame(tex, H2.lw, H2.lh, H2.pivot, tex.get(i));
   }
-  for (const [name, [start, count, rate, order]] of Object.entries(H.anims)) {
+  for (const [name, [start, count, rate, order]] of Object.entries(H2.anims)) {
     const ids = order ? order.map((i) => start + i) : Array.from({ length: count }, (_, i) => start + i);
     scene.anims.create({ key: `${key}_${name}`, frames: ids.map((frame2) => ({ key, frame: frame2 })), frameRate: rate, repeat: name === "plant" ? 0 : -1 });
   }
   return key;
 }
 function heroGrid(src) {
-  const H = HD_HEROES;
-  const cols = H.cols && src.width < src.height * H.frames * 0.5 ? H.cols : H.frames;
-  const rows = Math.ceil(H.frames / cols);
+  const H2 = HD_HEROES;
+  const cols = H2.cols && src.width < src.height * H2.frames * 0.5 ? H2.cols : H2.frames;
+  const rows = Math.ceil(H2.frames / cols);
   return { cols, fw: Math.round(src.width / cols), fh: Math.round(src.height / rows) };
 }
 function setupPainted(scene, key) {
   if (!scene.textures.exists(key)) return null;
   const tex = scene.textures.get(key);
   if (tex.has(0)) return key;
-  const H = HD_HEROES;
+  const H2 = HD_HEROES;
   const src = tex.getSourceImage();
   const { fw, fh, cols } = heroGrid(src);
   tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
-  for (let i = 0; i < H.frames; i++) {
+  for (let i = 0; i < H2.frames; i++) {
     tex.add(i, 0, i % cols * fw, Math.floor(i / cols) * fh, fw, fh);
-    fitFrame(tex, H.lw, H.lh, H.pivot, tex.get(i));
+    fitFrame(tex, H2.lw, H2.lh, H2.pivot, tex.get(i));
   }
-  for (const [name, [start, count, rate, order]] of Object.entries(H.anims)) {
+  for (const [name, [start, count, rate, order]] of Object.entries(H2.anims)) {
     const ids = order ? order.map((i) => start + i) : Array.from({ length: count }, (_, i) => start + i);
     if (!scene.anims.exists(`${key}_${name}`)) scene.anims.create({ key: `${key}_${name}`, frames: ids.map((frame2) => ({ key, frame: frame2 })), frameRate: rate, repeat: name === "plant" ? 0 : -1 });
   }
@@ -2520,8 +2540,8 @@ var Grid = class {
     const totalWeight = types.reduce((s, t) => s + S2.weights[t], 0);
     const gi = world * S2.stagesPerWorld + stage;
     let growth = stageHpGrowth(gi, difficulty);
-    const H = S2.hardness;
-    let armor = Math.min(H.max, gi * H.perStage + world * H.perWorld + difficulty * H.perDifficulty);
+    const H2 = S2.hardness;
+    let armor = Math.min(H2.max, gi * H2.perStage + world * H2.perWorld + difficulty * H2.perDifficulty);
     if (endlessDepth) {
       const E = BALANCE.endless;
       growth = E.hpStart * Math.pow(E.hpGrowth, endlessDepth - 1);
@@ -3225,6 +3245,7 @@ var Economy = class extends Phaser.Events.EventEmitter {
     this.stars = {};
     this.starClaims = {};
     this.essence = 0;
+    this.mythShards = 0;
     this.rosterUpgrades = 0;
     this.starSlots = 0;
     this.treeRanks = { start: 1 };
@@ -3666,9 +3687,9 @@ var Economy = class extends Phaser.Events.EventEmitter {
   }
   // ---------- Casa ----------
   capsuleCost() {
-    const H = BALANCE.house;
-    if (this.capsulesUnlocked >= H.capsules) return null;
-    return Math.round(H.capsuleBaseCost * Math.pow(H.capsuleCostGrowth, this.capsulesUnlocked - H.startUnlocked));
+    const H2 = BALANCE.house;
+    if (this.capsulesUnlocked >= H2.capsules) return null;
+    return Math.round(H2.capsuleBaseCost * Math.pow(H2.capsuleCostGrowth, this.capsulesUnlocked - H2.startUnlocked));
   }
   buyCapsule() {
     const cost = this.capsuleCost();
@@ -3734,6 +3755,7 @@ var Economy = class extends Phaser.Events.EventEmitter {
       muted: this.muted,
       tutorialSeen: this.tutorialSeen,
       essence: this.essence,
+      mythShards: this.mythShards,
       rosterUpgrades: this.rosterUpgrades,
       treeRanks: { ...this.treeRanks },
       starSlots: this.starSlots,
@@ -3852,6 +3874,7 @@ var Economy = class extends Phaser.Events.EventEmitter {
     this.mode = "campaign";
     this.endlessDepth = 0;
     this.essence = int(d.essence, 0);
+    this.mythShards = int(d.mythShards, 0);
     this.rosterUpgrades = int(d.rosterUpgrades, 0);
     this.treeRanks = { start: 1 };
     if (d.treeRanks && typeof d.treeRanks === "object") {
@@ -3974,10 +3997,10 @@ var PreloadScene = class extends Phaser.Scene {
     super("Preload");
   }
   preload() {
-    const W29 = this.scale.width, H = this.scale.height;
-    const bw = Math.round(W29 * 0.6), bh = Math.round(H * 0.012);
-    const x = (W29 - bw) / 2, y = Math.round(H * 0.55);
-    const title = this.add.text(W29 / 2, y - bh * 4, "Bomba Rural", { fontFamily: '"Imperial Title", Georgia, serif', fontSize: `${Math.round(W29 * 0.075)}px`, color: "#ffd86a" }).setOrigin(0.5).setStroke("#3a1a04", Math.round(W29 * 0.01));
+    const W30 = this.scale.width, H2 = this.scale.height;
+    const bw = Math.round(W30 * 0.6), bh = Math.round(H2 * 0.012);
+    const x = (W30 - bw) / 2, y = Math.round(H2 * 0.55);
+    const title = this.add.text(W30 / 2, y - bh * 4, "Bomba Rural", { fontFamily: '"Imperial Title", Georgia, serif', fontSize: `${Math.round(W30 * 0.075)}px`, color: "#ffd86a" }).setOrigin(0.5).setStroke("#3a1a04", Math.round(W30 * 0.01));
     const back = this.add.rectangle(x, y, bw, bh, 1182238).setOrigin(0, 0.5).setStrokeStyle(Math.max(2, bh * 0.2), 8016920);
     const fill = this.add.rectangle(x + 2, y, 0, bh - 4, 15775792).setOrigin(0, 0.5);
     this.load.on("progress", (v) => {
@@ -4135,8 +4158,8 @@ function teamWithFreeSlot() {
   }
   return null;
 }
-function createRandomHero(rarity) {
-  const role = pick2(ROLE_IDS);
+function createRandomHero(rarity, roleWanted = null) {
+  const role = roleWanted && ROLE_IDS.includes(roleWanted) ? roleWanted : pick2(ROLE_IDS);
   return economy.addHero({
     name: uniqueName(role),
     palette: Math.floor(Math.random() * PALETTES.length),
@@ -4559,6 +4582,51 @@ function fmt(n) {
 }
 function fmtShort(n) {
   return fmt(n).replace(/(,\d*?)0+([KMBT])$/, "$1$2").replace(/,([KMBT])$/, "$1");
+}
+
+// src/systems/MythShards.js
+var M = BALANCE.mythShards;
+var shardsNeed = () => M.need;
+var shardCount = () => economy.mythShards || 0;
+function addShards(n, origin = "") {
+  n = Math.floor(n);
+  if (n <= 0) return 0;
+  economy.mythShards = (economy.mythShards || 0) + n;
+  economy.bump("mythShards", n);
+  if (origin) economy.bump(`mythShards_${origin}`, n);
+  economy.emit("currency");
+  return n;
+}
+function bossShards(d, first) {
+  return addShards((first ? M.bossFirst : M.bossRepeat)[d] || 0, "boss");
+}
+function colossusShards(tier) {
+  return addShards(Math.max(0, tier - M.colossusFromTier + 1), "colossus");
+}
+function abyssShards(depth, newRecord) {
+  if (depth < M.abyssFrom) return 0;
+  const want = (depth % M.abyssEvery === 0 ? 1 : 0) + (newRecord ? M.abyssRecord : 0);
+  if (!want) return 0;
+  const day = todayKey();
+  if (economy.stats.mythAbyssDay !== day) {
+    economy.stats.mythAbyssDay = day;
+    economy.stats.mythAbyssToday = 0;
+  }
+  const left = Math.max(0, M.abyssDailyCap - (economy.stats.mythAbyssToday || 0));
+  const n = Math.min(want, left);
+  economy.stats.mythAbyssToday = (economy.stats.mythAbyssToday || 0) + n;
+  return addShards(n, "abyss");
+}
+var canFormMythic = () => shardCount() >= M.need && !economy.rosterFull();
+function formMythic(role) {
+  if (!canFormMythic()) return null;
+  economy.mythShards -= M.need;
+  const hero = createRandomHero(4, role);
+  economy.bump("mythFormed");
+  economy.emit("roster");
+  economy.emit("teams");
+  economy.emit("currency");
+  return hero;
 }
 
 // src/systems/Sfx.js
@@ -5554,6 +5622,18 @@ Melhor da semana: ${best}`,
 \u2713 ${task}`,
   journeyNextTip: (task) => `PR\xD3XIMA TAREFA
 ${task}`,
+  // Fragmentos Míticos
+  mythTitle: "Fragmentos M\xEDticos",
+  mythForm: "Formar M\xEDtico",
+  mythFormBtn: "FORMAR M\xCDTICO",
+  mythHow: "Fragmentos M\xEDticos caem dos chefes no Dif\xEDcil, Pesadelo e Inferno (1\xAA vit\xF3ria), das faixas altas do Colosso e das profundezas do Abismo. Junte 100!",
+  mythModalTitle: "Her\xF3i M\xEDtico",
+  mythModalSub: (n, need) => `Voc\xEA juntou ${n}/${need} Fragmentos M\xEDticos.
+Escolha a classe do seu her\xF3i M\xEDtico:`,
+  mythPickClass: "Toque numa classe para escolher",
+  mythFormedTitle: "M\xCDTICO FORMADO!",
+  mythGot: (n) => `+${n} Fragmento${n > 1 ? "s" : ""} M\xEDtico${n > 1 ? "s" : ""}`,
+  bagMyth: "Frag. M\xEDtico",
   journeyBar: (i, n, task) => `Jornada ${i}/${n}: ${task}`,
   journeyReady: "Tarefa conclu\xEDda! Toque para pegar o pr\xEAmio",
   journeyClaimTitle: (i, n) => `Jornada ${i}/${n} conclu\xEDda!`,
@@ -7003,14 +7083,14 @@ var BattleScene = class extends Phaser.Scene {
   }
   // Entrada no Colosso: arena escurece, holofotes acendem, confete dourado e a faixa "COLOSSO DA SEMANA".
   colossusIntro() {
-    const W29 = BALANCE.screen.width;
+    const W30 = BALANCE.screen.width;
     const L7 = BALANCE.layout;
     const tint = this.colossusTint();
-    const shade = this.add.rectangle(0, L7.arenaY, W29, L7.arenaH, 0, 0.7).setOrigin(0).setDepth(2900);
+    const shade = this.add.rectangle(0, L7.arenaY, W30, L7.arenaH, 0, 0.7).setOrigin(0).setDepth(2900);
     this.tweens.add({ targets: shade, alpha: 0, delay: 700, duration: 900, onComplete: () => shade.destroy() });
     [-1, 1].forEach((side) => {
       if (!this.textures.exists("fx_beam")) return;
-      const b = this.add.image(W29 / 2 + side * 250, L7.arenaY - 20, "fx_beam").setOrigin(0.5, 0).setTint(tint).setBlendMode(Phaser.BlendModes.ADD).setDepth(2950).setAlpha(0).setAngle(side * 35);
+      const b = this.add.image(W30 / 2 + side * 250, L7.arenaY - 20, "fx_beam").setOrigin(0.5, 0).setTint(tint).setBlendMode(Phaser.BlendModes.ADD).setDepth(2950).setAlpha(0).setAngle(side * 35);
       this.tweens.add({ targets: b, alpha: 0.5, angle: side * -12, duration: 900, ease: "Sine.easeOut" });
       this.tweens.add({ targets: b, alpha: 0, delay: 1500, duration: 700, onComplete: () => b.destroy() });
     });
@@ -7022,7 +7102,7 @@ var BattleScene = class extends Phaser.Scene {
     }
     const colors = [16767072, 12611839, 16777215, tint];
     for (let i = 0; i < 70; i++) {
-      const p = this.add.image(Phaser.Math.Between(20, W29 - 20), L7.arenaY - Phaser.Math.Between(10, 200), "fx_confetti").setTint(colors[i % colors.length]).setDepth(2960).setAngle(Phaser.Math.Between(0, 360)).setScale(Phaser.Math.FloatBetween(1, 1.8));
+      const p = this.add.image(Phaser.Math.Between(20, W30 - 20), L7.arenaY - Phaser.Math.Between(10, 200), "fx_confetti").setTint(colors[i % colors.length]).setDepth(2960).setAngle(Phaser.Math.Between(0, 360)).setScale(Phaser.Math.FloatBetween(1, 1.8));
       this.tweens.add({
         targets: p,
         y: L7.arenaY + Phaser.Math.Between(300, L7.arenaH),
@@ -7036,7 +7116,7 @@ var BattleScene = class extends Phaser.Scene {
       });
     }
     const name = COLOSSI[economy.colossusVariant()]?.name || "";
-    const mk = (y, str, size, color) => this.add.text(W29 / 2, y, str, {
+    const mk = (y, str, size, color) => this.add.text(W30 / 2, y, str, {
       fontFamily: '"Imperial Title", Georgia, serif',
       fontSize: `${size}px`,
       color
@@ -7176,9 +7256,9 @@ var BattleScene = class extends Phaser.Scene {
   }
   // ---------- Clima, hora do dia e arena do chefe ----------
   buildAmbienceLayers() {
-    const W29 = BALANCE.screen.width;
+    const W30 = BALANCE.screen.width;
     const Hs = BALANCE.screen.height;
-    this.tintLayer = this.add.rectangle(0, 0, W29, Hs, 16777215).setOrigin(0).setDepth(2800).setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
+    this.tintLayer = this.add.rectangle(0, 0, W30, Hs, 16777215).setOrigin(0).setDepth(2800).setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
     if (!this.textures.exists("vignette")) {
       const c = this.textures.createCanvas("vignette", 256, 256);
       const ctx2 = c.getContext();
@@ -7190,7 +7270,7 @@ var BattleScene = class extends Phaser.Scene {
       c.refresh();
     }
     const L7 = BALANCE.layout;
-    this.vignette = this.add.image(W29 / 2, L7.arenaY + L7.arenaH / 2, "vignette").setDisplaySize(W29 * 1.05, L7.arenaH * 1.05).setDepth(2810).setAlpha(0).setVisible(false);
+    this.vignette = this.add.image(W30 / 2, L7.arenaY + L7.arenaH / 2, "vignette").setDisplaySize(W30 * 1.05, L7.arenaH * 1.05).setDepth(2810).setAlpha(0).setVisible(false);
     this.weather = null;
   }
   setAmbience() {
@@ -7817,6 +7897,7 @@ var BattleScene = class extends Phaser.Scene {
       economy.addCrystals(BALANCE.boss.crystals);
       addRandomGem();
     }
+    const mythShards = wasBoss ? bossShards(economy.difficulty, rec.first) : 0;
     const normalSealed = Math.random() < BALANCE.items.stageSealedChance ? 1 : 0;
     if (normalSealed) economy.addSealed(1, currentItemLevel(), economy.world);
     const X2 = BALANCE.items.exclusive;
@@ -7838,6 +7919,7 @@ var BattleScene = class extends Phaser.Scene {
       worldStars: st.total,
       boss: wasBoss,
       time: elapsed,
+      mythShards,
       ...rec
     });
     this.stageTimer = this.time.delayedCall(BALANCE.stage.clearPauseMs, () => this.nextStage());
@@ -7913,6 +7995,7 @@ var BattleScene = class extends Phaser.Scene {
     const gemKey2 = tier >= C.gemFromTier ? addRandomGem(Math.min(BALANCE.gems.maxLevel, 1 + Math.floor(tier / 2))) : null;
     if (crystals) economy.addCrystals(crystals);
     if (essence) economy.addEssence(essence);
+    const mythShards = colossusShards(tier);
     economy.ensureColossusWeek();
     const newBest = damage > economy.stats.colossusWeekBest;
     if (newBest) economy.stats.colossusWeekBest = damage;
@@ -7929,6 +8012,7 @@ var BattleScene = class extends Phaser.Scene {
       essence,
       gemKey: gemKey2,
       newBest,
+      mythShards,
       weekBest: economy.stats.colossusWeekBest,
       nextTier: C.tiers[tier] ?? null
     });
@@ -7959,6 +8043,7 @@ var BattleScene = class extends Phaser.Scene {
       economy.addRewardChests(1);
       economy.addSealed(1, currentItemLevel(), economy.arenaWorld);
     }
+    const mythShards = abyssShards(d, newRecord);
     this.game.events.emit("stage-clear", {
       gold: this.stageGold,
       crystals: 0,
@@ -7967,7 +8052,8 @@ var BattleScene = class extends Phaser.Scene {
       chest,
       sealed: chest,
       essence,
-      newRecord
+      newRecord,
+      mythShards
     });
     this.stageTimer = this.time.delayedCall(BALANCE.stage.clearPauseMs, () => {
       economy.endlessDepth += 1;
@@ -9029,12 +9115,12 @@ var RewardModal = class extends Modal {
       tipBox = Math.max(70, Math.ceil(this.tipText.height) + 22);
     }
     const tipH = tip ? tipBox + 14 : 0;
-    const H = ICON_ZONE + 86 + subH + rowsH + tipH + 132;
-    const y0 = Math.max(16, MID - H / 2);
-    this.bg.setPosition(X0, y0).setDisplaySize(WIN_W, H);
+    const H2 = ICON_ZONE + 86 + subH + rowsH + tipH + 132;
+    const y0 = Math.max(16, MID - H2 / 2);
+    this.bg.setPosition(X0, y0).setDisplaySize(WIN_W, H2);
     this.win.setPosition(X0, y0);
-    this.win.resize(WIN_W, H);
-    this.maskG.clear().fillStyle(16777215).fillRect(X0 + 4, y0 + 4, WIN_W - 8, H - 8);
+    this.win.resize(WIN_W, H2);
+    this.maskG.clear().fillStyle(16777215).fillRect(X0 + 4, y0 + 4, WIN_W - 8, H2 - 8);
     const iy = y0 + 136;
     this.rays.setY(iy);
     this.glow.setY(iy);
@@ -9078,7 +9164,7 @@ var RewardModal = class extends Modal {
       this.tipArrow.setY(cy - 2).setVisible(!!tip.onTap);
       y += tipH;
     }
-    this.btn.setY(y0 + H - 74);
+    this.btn.setY(y0 + H2 - 74);
     this.open();
     this.animate();
   }
@@ -10788,14 +10874,14 @@ var EMBLEM_COLORS = [
   // f marrom
 ];
 var EMPTY_EMBLEM = "0".repeat(64);
-var M = (rows) => rows.join("");
+var M2 = (rows) => rows.join("");
 var EMBLEM_MODELS = [
-  { name: "Estrela", pattern: M(["00066000", "00066000", "66666666", "06666660", "00666600", "06600660", "66000066", "00000000"]) },
-  { name: "Cristal", pattern: M(["00aaaa00", "0a3aaba0", "a3aaaaba", "0aaaaab0", "00aaab00", "000ab000", "00000000", "00000000"]) },
-  { name: "Chama", pattern: M(["00040000", "00440000", "00454040", "04455440", "04566540", "04566540", "00455400", "00044000"]) },
-  { name: "Bomba", pattern: M(["00000650", "0000f000", "0011f100", "01211110", "12111111", "11111111", "01111110", "00111100"]) },
-  { name: "Picareta", pattern: M(["02222220", "23322332", "000ff000", "000ff000", "000ff000", "000ff000", "000ff000", "00000000"]) },
-  { name: "Lua", pattern: M(["00033300", "00330000", "03300000", "03300000", "03300000", "00330000", "00033300", "00000000"]) }
+  { name: "Estrela", pattern: M2(["00066000", "00066000", "66666666", "06666660", "00666600", "06600660", "66000066", "00000000"]) },
+  { name: "Cristal", pattern: M2(["00aaaa00", "0a3aaba0", "a3aaaaba", "0aaaaab0", "00aaab00", "000ab000", "00000000", "00000000"]) },
+  { name: "Chama", pattern: M2(["00040000", "00440000", "00454040", "04455440", "04566540", "04566540", "00455400", "00044000"]) },
+  { name: "Bomba", pattern: M2(["00000650", "0000f000", "0011f100", "01211110", "12111111", "11111111", "01111110", "00111100"]) },
+  { name: "Picareta", pattern: M2(["02222220", "23322332", "000ff000", "000ff000", "000ff000", "000ff000", "000ff000", "00000000"]) },
+  { name: "Lua", pattern: M2(["00033300", "00330000", "03300000", "03300000", "03300000", "00330000", "00033300", "00000000"]) }
 ];
 function emblemOf(model, bg) {
   const p = EMBLEM_MODELS.find((m) => m.name === model)?.pattern || EMPTY_EMBLEM;
@@ -10889,10 +10975,10 @@ var CLAN_SEARCH = [
 // src/systems/Difficulty.js
 function stageWeight(world, stage, difficulty) {
   const S2 = BALANCE.stage;
-  const H = S2.hardness;
+  const H2 = S2.hardness;
   const gi = world * S2.stagesPerWorld + stage;
   const growth = stageHpGrowth(gi, difficulty);
-  const armor = Math.min(H.max, gi * H.perStage + world * H.perWorld + difficulty * H.perDifficulty);
+  const armor = Math.min(H2.max, gi * H2.perStage + world * H2.perWorld + difficulty * H2.perDifficulty);
   return growth / (1 - armor);
 }
 function recommendedPower(world = economy.world, stage = economy.stage, difficulty = economy.difficulty) {
@@ -11512,8 +11598,8 @@ var ClanPanel = class extends Panel {
     const list = this.roster();
     const me = list.find((m) => m.me);
     const total = CLAN_PREVIEW.weekDamage + me.damage;
-    const M2 = BALANCE.clan.milestones;
-    this.cDmg.setText(`${fmt(total)} / ${fmt(M2[M2.length - 1])}`);
+    const M3 = BALANCE.clan.milestones;
+    this.cDmg.setText(`${fmt(total)} / ${fmt(M3[M3.length - 1])}`);
     this.cEnds.setText(STR.clanEnds(weekLeft()));
     this.cEndsBg.setSize(this.cEnds.width + 20, 34);
     this.cEnds.setX(254);
@@ -11521,28 +11607,28 @@ var ClanPanel = class extends Panel {
     this.cAttBg.setX(ax - 10);
     this.cAtt.setText(STR.clanAttacked(CLAN_PREVIEW.attackedToday)).setX(ax);
     this.cAttBg.setSize(this.cAtt.width + 20, 34);
-    const seg = 1 / (M2.length - 1);
+    const seg = 1 / (M3.length - 1);
     let p = 0;
-    for (let i = 0; i < M2.length; i++) {
-      if (total >= M2[i]) {
+    for (let i = 0; i < M3.length; i++) {
+      if (total >= M3[i]) {
         p = i * seg;
         continue;
       }
-      const lo = i ? M2[i - 1] : 0;
-      p = i ? (i - 1) * seg + (total - lo) / (M2[i] - lo) * seg : 0;
+      const lo = i ? M3[i - 1] : 0;
+      p = i ? (i - 1) * seg + (total - lo) / (M3[i] - lo) * seg : 0;
       break;
     }
     this.trail.setValue(Math.min(1, p));
-    const next = M2.findIndex((m) => total < m);
+    const next = M3.findIndex((m) => total < m);
     this.chests.forEach((c, i) => {
-      const done = total >= M2[i];
+      const done = total >= M3[i];
       c.ring.setStrokeStyle(3, done ? 7328619 : i === next ? 16767082 : 9069600).setFillStyle(done ? 1980962 : 1707308);
       c.icon.setAlpha(done || i === next ? 1 : 0.45);
       c.ok.setVisible(done);
       c.okT.setVisible(done);
       c.lbl.setColor(i === next ? TXT.gold : TXT.dim);
     });
-    this.cNext.setText(next < 0 ? STR.clanAllChests : STR.clanNextChest(fmt(M2[next] - total), CLAN_PREVIEW.chestReward[next]));
+    this.cNext.setText(next < 0 ? STR.clanAllChests : STR.clanNextChest(fmt(M3[next] - total), CLAN_PREVIEW.chestReward[next]));
     this.myDmg.setText(fmt(me.damage));
     this.myRank.setText(`\xB7 ${STR.clanYourRank(list.indexOf(me) + 1)}`).setX(48 + this.myDmg.width);
     const left = Math.max(0, BALANCE.colossus.attemptsPerDay - (economy.daily.colossusTries || 0));
@@ -14030,15 +14116,15 @@ var Dock = class {
       const big = kind === "big";
       const mid = kind === "mid";
       const scale = big ? 4.1 : mid ? 3.8 : Math.min(3.1, (cw - 10) / 16);
-      const H = 20 * scale;
-      const top = big ? 36 : 36 + Math.max(0, (112 - H) / 2);
-      const py = y0 + top + 0.7 * H;
-      const footY = top + H;
+      const H2 = 20 * scale;
+      const top = big ? 36 : 36 + Math.max(0, (112 - H2) / 2);
+      const py = y0 + top + 0.7 * H2;
+      const footY = top + H2;
       c.lvBg = frame(s, cx, y0 + 18, big ? 70 : Math.min(60, cw - 10), 26, 1182238).setStrokeStyle(2, 8016920);
       c.lv = txt(s, cx, y0 + 18, "", big ? 15 : 13, TXT.gold, true).setOrigin(0.5);
       c.shadow = s.add.ellipse(cx, y0 + footY - 2, big ? 64 : cw * 0.5, big ? 12 : 10, 0, 0.35);
       c.portrait = s.add.sprite(cx, py, "hero0_down_0").setScale(scale);
-      c.home = s.add.image(cx, y0 + footY - H * 0.3, "icon_house").setDisplaySize(big ? 62 : mid ? 46 : 38, big ? 62 : mid ? 46 : 38);
+      c.home = s.add.image(cx, y0 + footY - H2 * 0.3, "icon_house").setDisplaySize(big ? 62 : mid ? 46 : 38, big ? 62 : mid ? 46 : 38);
       c.parts = [c.shadow, c.portrait, c.home, c.lvBg, c.lv];
       if (big) {
         c.role = s.add.image(x0 + 24, y0 + 22, "role_attacker").setScale(3.2);
@@ -14234,11 +14320,11 @@ var TeamPicker = class extends Modal {
 
 // src/ui/HeroesPanel.js
 var W18 = BALANCE.screen.width;
-var LIST_Y3 = 400;
+var LIST_Y3 = 494;
 var ROW_H5 = 104;
 var PER_PAGE5 = Math.max(5, Math.floor((BALANCE.layout.tabsY - BALANCE.layout.arenaY - LIST_Y3 - 20) / ROW_H5));
 var HeroesPanel = class extends Panel {
-  constructor(scene, { onClose, onSummon, onBuyCage, onBuyPower, onHero }) {
+  constructor(scene, { onClose, onSummon, onBuyCage, onBuyPower, onHero, onMythic }) {
     super(scene, STR.heroesTitle, onClose);
     this.page = 0;
     this.add(card(scene, 24, 90, W18 - 48, 140, COL.gold));
@@ -14265,10 +14351,26 @@ var HeroesPanel = class extends Panel {
       onDisabledClick: () => scene.toast.show(STR.notEnoughGold, 1200)
     });
     this.add([this.powerPreview, this.powerBtn]);
-    this.rosterTitle = txt(scene, 24, 372, "", 24, TXT.gold, true).setOrigin(0, 0.5);
-    this.pageText = txt(scene, 590, 372, "", 20, TXT.dim, true).setOrigin(0.5);
-    this.prevBtn = new Button(scene, 520, 372, 64, 48, "<", () => this.turn(-1), { fontSize: 24, color: COL.card, border: COL.border });
-    this.nextBtn = new Button(scene, 660, 372, 64, 48, ">", () => this.turn(1), { fontSize: 24, color: COL.card, border: COL.border });
+    const MY = 355;
+    this.mythCard = card(scene, 24, MY, W18 - 48, 90, 14170714);
+    this.add(this.mythCard);
+    this.add(scene.add.image(68, MY + 45, "crystal").setScale(3.6).setTint(16747176));
+    this.add(txt(scene, 106, MY + 24, STR.mythTitle, 21, "#ff7a94", true).setOrigin(0, 0.5));
+    this.mythBarBg = scene.add.rectangle(106, MY + 62, 300, 18, 2758704).setOrigin(0, 0.5).setStrokeStyle(2, 14170714);
+    this.mythBar = scene.add.rectangle(108, MY + 62, 4, 14, 16734842).setOrigin(0, 0.5);
+    this.mythText = txt(scene, 420, MY + 62, "", 17, TXT.main, true).setOrigin(0, 0.5);
+    this.mythBtn = new Button(scene, 600, MY + 45, 160, 60, STR.mythForm, () => onMythic?.(), {
+      fontSize: 18,
+      color: 9050682,
+      border: 16743060,
+      onDisabledClick: () => scene.toast.show(STR.mythHow, 3600)
+    });
+    this.add([this.mythBarBg, this.mythBar, this.mythText, this.mythBtn]);
+    const RY = 466;
+    this.rosterTitle = txt(scene, 24, RY, "", 24, TXT.gold, true).setOrigin(0, 0.5);
+    this.pageText = txt(scene, 590, RY, "", 20, TXT.dim, true).setOrigin(0.5);
+    this.prevBtn = new Button(scene, 520, RY, 64, 48, "<", () => this.turn(-1), { fontSize: 24, color: COL.card, border: COL.border });
+    this.nextBtn = new Button(scene, 660, RY, 64, 48, ">", () => this.turn(1), { fontSize: 24, color: COL.card, border: COL.border });
     this.add([this.rosterTitle, this.pageText, this.prevBtn, this.nextBtn]);
     this.rows = [];
     for (let i = 0; i < PER_PAGE5; i++) {
@@ -14313,6 +14415,10 @@ var HeroesPanel = class extends Panel {
     const lvl = economy.powerLevel;
     const pct2 = (l) => Math.round((powderMult(l) - 1) * 100);
     this.powerPreview.setText(STR.upgradePowerPreview(pct2(lvl), pct2(lvl + 1)));
+    const sh = shardCount(), need = shardsNeed();
+    this.mythBar.width = Math.max(4, 296 * Math.min(1, sh / need));
+    this.mythText.setText(`${sh}/${need}`).setColor(sh >= need ? "#8fe07a" : TXT.main);
+    this.mythBtn.setEnabled(canFormMythic());
     const cost = economy.powerCost();
     this.powerBtn.setLabel(STR.upgradePowerButton(fmt(cost))).setEnabled(economy.gold >= cost);
     const list = this.sorted();
@@ -16305,8 +16411,74 @@ var ResourcesModal = class extends Modal {
   }
 };
 
-// src/scenes/UIScene.js
+// src/ui/MythicModal.js
 var W28 = BALANCE.screen.width;
+var TOP4 = 250;
+var H = 760;
+var STROKE4 = "#12081c";
+var MythicModal = class extends Modal {
+  constructor(scene, { onForm }) {
+    super(scene, 430, 0.78);
+    const s = scene;
+    this.onForm = onForm;
+    this.role = null;
+    this.add(frame(s, W28 / 2, TOP4 + H / 2, W28 - 60, H, COL.panel).setStrokeStyle(5, 14170714).setInteractive());
+    this.add(s.add.text(W28 / 2, TOP4 + 52, STR.mythModalTitle, { fontFamily: TITLE_FONT, fontSize: fs(34), color: "#ff7a94" }).setOrigin(0.5).setStroke(STROKE4, 7));
+    this.sub = txt(s, W28 / 2, TOP4 + 104, "", 18, "#e8d8ff").setOrigin(0.5).setAlign("center").setWordWrapWidth(W28 - 130);
+    this.add(this.sub);
+    const cw = (W28 - 130) / 2, ch = 190;
+    this.cards = ROLE_IDS.map((id, i) => {
+      const x = 65 + i % 2 * (cw + 14), y = TOP4 + 150 + Math.floor(i / 2) * (ch + 14);
+      const bg = frame(s, x, y, cw, ch, 1707044).setOrigin(0).setStrokeStyle(3, COL.border).setInteractive({ useHandCursor: true });
+      const icon = s.add.image(x + cw / 2, y + 62, `role_${id}`).setDisplaySize(84, 84);
+      const name = txt(s, x + cw / 2, y + 122, ROLES2[id].name, 22, TXT.main, true).setOrigin(0.5).setStroke(STROKE4, 4);
+      const func = txt(s, x + cw / 2, y + 154, ROLES2[id].func, 16, TXT.dim, true).setOrigin(0.5);
+      bg.on("pointerup", () => {
+        Sfx.play("click");
+        this.role = id;
+        this.refresh();
+      });
+      this.add([bg, icon, name, func]);
+      return { id, bg, name };
+    });
+    this.desc = txt(s, W28 / 2, TOP4 + 570, "", 17, TXT.gold, true).setOrigin(0.5).setAlign("center").setWordWrapWidth(W28 - 130);
+    this.add(this.desc);
+    this.formBtn = new Button(s, W28 / 2 - 100, TOP4 + H - 80, 300, 78, STR.mythFormBtn, () => this.doForm(), {
+      fontSize: 24,
+      color: 9050682,
+      border: 16743060,
+      onDisabledClick: () => s.toast.show(STR.mythPickClass, 1600)
+    });
+    this.closeBtn = new Button(s, W28 / 2 + 160, TOP4 + H - 80, 170, 78, STR.close, () => this.close(), { fontSize: 22, color: COL.card, border: COL.border });
+    this.add([this.formBtn, this.closeBtn]);
+    this.backdrop.on("pointerup", () => this.close());
+  }
+  show() {
+    this.role = null;
+    this.refresh();
+    this.open();
+  }
+  refresh() {
+    this.sub.setText(STR.mythModalSub(shardCount(), shardsNeed()));
+    this.cards.forEach((c) => {
+      const on = c.id === this.role;
+      c.bg.setFillStyle(on ? 3806256 : 1707044).setStrokeStyle(on ? 5 : 3, on ? 16743060 : COL.border);
+      c.name.setColor(on ? "#ff7a94" : TXT.main);
+    });
+    this.desc.setText(this.role ? ROLES2[this.role].desc : STR.mythPickClass);
+    fit(this.desc, W28 - 130);
+    this.formBtn.setEnabled(!!this.role && canFormMythic());
+  }
+  doForm() {
+    if (!this.role) return;
+    const role = this.role;
+    this.close();
+    this.onForm?.(role);
+  }
+};
+
+// src/scenes/UIScene.js
+var W29 = BALANCE.screen.width;
 var L6 = BALANCE.layout;
 var HUD2 = L6.hud;
 var TOP_CY = L6.safeTop + (L6.topBarH - L6.safeTop) / 2;
@@ -16341,7 +16513,7 @@ var KID_ICON = {
   battle: ["ui_bomb", 3],
   more: ["icon_menu", 3]
 };
-var RAIL_X = W28 - 44;
+var RAIL_X = W29 - 44;
 var DIFF_CHIP = [9429114, 9224949, 16758379, 16743060, 13148415];
 var UIScene = class extends Phaser.Scene {
   constructor() {
@@ -16374,15 +16546,16 @@ var UIScene = class extends Phaser.Scene {
     });
     this.buildTabs();
     this.buildBanner();
-    this.waitingText = txt(this, W28 / 2, L6.arenaY + L6.arenaH / 2, STR.waiting, 26, TXT.main, true).setOrigin(0.5).setStroke("#12081c", 8).setDepth(40).setVisible(false);
-    this.toast = new Toast(this, W28 / 2, L6.dockY - 60);
+    this.waitingText = txt(this, W29 / 2, L6.arenaY + L6.arenaH / 2, STR.waiting, 26, TXT.main, true).setOrigin(0.5).setStroke("#12081c", 8).setDepth(40).setVisible(false);
+    this.toast = new Toast(this, W29 / 2, L6.dockY - 60);
     this.panels = {
       heroes: new HeroesPanel(this, {
         onClose: () => this.showTab("battle"),
         onSummon: () => this.doSummon(),
         onBuyCage: () => this.doBuyCage(),
         onBuyPower: () => this.doBuyPower(),
-        onHero: (h) => this.detail.show(h)
+        onHero: (h) => this.detail.show(h),
+        onMythic: () => this.mythicModal.show()
       }),
       house: new HousePanel(this, {
         onClose: () => this.showTab("battle"),
@@ -16466,6 +16639,7 @@ var UIScene = class extends Phaser.Scene {
     this.loginModal.after = (res) => this.afterLogin(res);
     this.premiumModal = new PremiumModal(this, { onBuy: () => this.doBuyPremium() });
     this.resourcesModal = new ResourcesModal(this);
+    this.mythicModal = new MythicModal(this, { onForm: (role) => this.doFormMythic(role) });
     this.passModal = new SeasonPassModal(this, {
       onClaim: (t, i) => this.doPassClaim(t, i),
       onClaimAll: () => this.doPassClaimAll(),
@@ -16870,7 +17044,7 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
   // ---------- Topo ----------
   buildTopBar() {
     const cy = TOP_CY;
-    this.topBand = ironBand(this, 0, 0, W28, L6.topBarH);
+    this.topBand = ironBand(this, 0, 0, W29, L6.topBarH);
     Object.values(CHIPS).forEach(([x, w]) => frame(this, x, cy - CHIP_H / 2, w, CHIP_H, 1182238, 0.9).setOrigin(0).setStrokeStyle(3, COL.border));
     const icon = (x, key, size) => {
       const im = this.add.image(x, cy, key).setDisplaySize(size, size);
@@ -16916,7 +17090,7 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
   // Lugar e fase à esquerda, barra de objetos no meio, estrelas e cronômetro à direita.
   buildStageBar() {
     const y0 = L6.stageBarY;
-    frame(this, 0, y0, W28, L6.stageBarH, 1444644).setOrigin(0).setStrokeStyle(2, 5911560);
+    frame(this, 0, y0, W29, L6.stageBarH, 1444644).setOrigin(0).setStrokeStyle(2, 5911560);
     this.add.image(27, y0 + 18, "icon_map").setScale(1.5);
     this.zoneText = txt(this, 42, y0 + 18, "", 15, TXT.dim).setOrigin(0, 0.5);
     const mapHit = this.add.rectangle(0, y0, 246, L6.stageBarH, 0, 0).setOrigin(0).setInteractive({ useHandCursor: true });
@@ -16933,15 +17107,15 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
     this.progressFill = this.add.rectangle(bx + 3, y0 + 21, bw - 6, 24, COL.gold).setOrigin(0);
     this.progressFill.scaleX = 0;
     this.progressText = txt(this, bx + bw / 2, y0 + 33, "", 15, TXT.main, true).setOrigin(0.5).setStroke("#12081c", 4);
-    this.starIcons = [0, 1, 2].map((k) => this.add.image(W28 - 120 + k * 22, y0 + 22, "star").setScale(2.2));
-    this.timerText = txt(this, W28 - 16, y0 + 22, "", 22, TXT.main, true).setOrigin(1, 0.5);
-    this.timerSub = txt(this, W28 - 16, y0 + 48, "", 14, TXT.dim).setOrigin(1, 0.5);
+    this.starIcons = [0, 1, 2].map((k) => this.add.image(W29 - 120 + k * 22, y0 + 22, "star").setScale(2.2));
+    this.timerText = txt(this, W29 - 16, y0 + 22, "", 22, TXT.main, true).setOrigin(1, 0.5);
+    this.timerSub = txt(this, W29 - 16, y0 + 48, "", 14, TXT.dim).setOrigin(1, 0.5);
     this.buildSubTabs();
   }
   // Sub-abas (Itens: Inventário · Ritual / Base: Casa · Habilidades · Mercado): cobrem a faixa da fase.
   buildSubTabs() {
     this.subBar = this.add.container(0, L6.stageBarY).setDepth(150).setVisible(false);
-    this.subBar.add(frame(this, 0, 0, W28, L6.stageBarH, 1444644).setOrigin(0).setStrokeStyle(2, 5911560));
+    this.subBar.add(frame(this, 0, 0, W29, L6.stageBarH, 1444644).setOrigin(0).setStrokeStyle(2, 5911560));
     this.subChips = [];
   }
   showSubTabs(group) {
@@ -16956,7 +17130,7 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
       this.subGroup = group;
       this.subChips.forEach((c) => c.parts.forEach((o) => o.destroy()));
       const gap = 10, n = kids.length;
-      const cw = (W28 - 28 - gap * (n - 1)) / n;
+      const cw = (W29 - 28 - gap * (n - 1)) / n;
       this.subChips = kids.map((id, i) => {
         const x = 14 + i * (cw + gap);
         const bg = frame(this, x, 10, cw, 48, 1182238).setOrigin(0).setStrokeStyle(3, 8016920);
@@ -17002,11 +17176,11 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
     const TAB_DEPTH = 200;
     const y0 = L6.tabsY;
     const T2 = y0 + 10;
-    const H = L6.tabsH - 10 - 18;
-    const C = T2 + H / 2;
-    this.add.rectangle(0, y0, W28, L6.tabsH, 919318).setOrigin(0).setDepth(TAB_DEPTH);
-    this.navPanel = frame(this, 8, T2, W28 - 16, H, COL.panel).setOrigin(0).setStrokeStyle(4, 11041312).setDepth(TAB_DEPTH);
-    const tw = (W28 - 16) / NAV.length;
+    const H2 = L6.tabsH - 10 - 18;
+    const C = T2 + H2 / 2;
+    this.add.rectangle(0, y0, W29, L6.tabsH, 919318).setOrigin(0).setDepth(TAB_DEPTH);
+    this.navPanel = frame(this, 8, T2, W29 - 16, H2, COL.panel).setOrigin(0).setStrokeStyle(4, 11041312).setDepth(TAB_DEPTH);
+    const tw = (W29 - 16) / NAV.length;
     this.tabViews = {};
     this.lastKid = { items: "inventory", base: "house" };
     NAV.forEach((t, i) => {
@@ -17022,7 +17196,7 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
         parts.push(ring, glow);
         this.battleGlow = glow;
       } else {
-        hl = this.add.rectangle(x0 + 5, T2 + 7, tw - 10, H - 14, COL.tabActive, 0.55).setOrigin(0).setVisible(false);
+        hl = this.add.rectangle(x0 + 5, T2 + 7, tw - 10, H2 - 14, COL.tabActive, 0.55).setOrigin(0).setVisible(false);
         bar = this.add.rectangle(x0 + 16, T2 + 5, tw - 32, 5, 16767082).setOrigin(0).setVisible(false);
         icon = this.add.image(cx, C - (hasSub ? 22 : 16), t.icon).setScale(t.scale);
         parts.push(hl, bar);
@@ -17033,7 +17207,7 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
       const sub = hasSub ? txt(this, cx, C + 52, STR.tabSub[t.id], 11, TXT.dim).setOrigin(0.5) : null;
       if (sub) fit(sub, tw - 8);
       const lock = this.add.image(cx + 28, C - 44, "icon_lock").setScale(3).setVisible(false);
-      const hit = this.add.rectangle(x0, T2, tw, H, 0, 0).setOrigin(0).setInteractive({ useHandCursor: true });
+      const hit = this.add.rectangle(x0, T2, tw, H2, 0, 0).setOrigin(0).setInteractive({ useHandCursor: true });
       hit.on("pointerup", () => this.tapNav(t));
       const dot = this.add.circle(cx + (t.center ? 38 : 30), C - (t.center ? 52 : 44), 10, 14702139).setStrokeStyle(2, 1182238).setVisible(false);
       [...parts, icon, label, sub, lock, hit, dot].filter(Boolean).forEach((o) => o.setDepth(TAB_DEPTH));
@@ -17121,7 +17295,7 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
   // ---------- Banner de fim de fase ----------
   buildBanner() {
     const cy = L6.arenaY + L6.arenaH / 2;
-    this.banner = this.add.container(W28 / 2, cy).setDepth(50).setVisible(false);
+    this.banner = this.add.container(W29 / 2, cy).setDepth(50).setVisible(false);
     const bg = frame(this, 0, 0, 560, 290, 1182238, 0.92).setStrokeStyle(5, COL.gold);
     this.bannerTitle = txt(this, 0, -92, STR.stageClear, 48, TXT.gold, true).setOrigin(0.5).setStroke("#12081c", 8);
     this.bannerStars = [-64, 0, 64].map((x) => this.add.image(x, -26, "star_empty").setScale(6));
@@ -17134,8 +17308,8 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
   // ---------- Jornada do Mineiro / próximo objetivo ----------
   buildObjectiveBar() {
     const y = L6.dockY + 12 + L6.objH / 2;
-    const bw = W28 - 28;
-    this.objBar = this.add.container(W28 / 2, y).setDepth(45);
+    const bw = W29 - 28;
+    this.objBar = this.add.container(W29 / 2, y).setDepth(45);
     this.objBg = frame(this, 0, 0, bw, L6.objH, 1182238, 0.92).setStrokeStyle(3, COL.border);
     this.objIcon = this.add.image(-bw / 2 + 28, 0, "star").setScale(3.2);
     this.objText = txt(this, -bw / 2 + 54, 0, "", 19, TXT.main, true).setOrigin(0, 0.5);
@@ -17199,7 +17373,7 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
       const done = stepComplete(step);
       const [cur, target] = step.count();
       const task = STR.journeyTasks[step.id];
-      fit(this.objText.setText(done ? STR.journeyReady : STR.journeyBar(economy.journeyStep + 1, JOURNEY.length, task)), W28 - 190);
+      fit(this.objText.setText(done ? STR.journeyReady : STR.journeyBar(economy.journeyStep + 1, JOURNEY.length, task)), W29 - 190);
       this.objText.setColor(done ? TXT.gold : TXT.main);
       this.objCount.setText(done ? "" : target > 1 ? `${Math.min(cur, target)}/${target}` : "");
       this.objIcon.setTexture(done ? "ui_chest" : "star").setScale(done ? 1.7 : 3);
@@ -17225,7 +17399,7 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
     this.objIcon.setTexture("star");
     this.objText.setColor(TXT.main);
     this.objCount.setText("");
-    fit(this.objText.setText(goals.length ? goals[this.goalIdx % goals.length] : ""), W28 - 130);
+    fit(this.objText.setText(goals.length ? goals[this.goalIdx % goals.length] : ""), W29 - 130);
     if (!this.arrowHold) this.tabArrow.setVisible(false);
   }
   onObjectiveTap() {
@@ -17255,6 +17429,19 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
       onTap: next.hint && tabUnlocked(next.hint) ? () => this.showTab(next.hint) : null
     } : { icon: "star", text: STR.journeyDoneSub };
     this.rewardModal.show({ top: { icon: "star", size: 190 }, ribbon: "blue", title, subtitle: sub, items, tip });
+  }
+  // 100 Fragmentos Míticos → herói Mítico da classe escolhida.
+  doFormMythic(role) {
+    const hero = formMythic(role);
+    if (!hero) {
+      this.toast.show(economy.rosterFull() ? STR.rosterFull : STR.mythHow, 2400);
+      return;
+    }
+    SaveSystem.save(economy);
+    Sfx.play("fanfare");
+    this.cameras.main.flash(260, 255, 120, 160);
+    this.summonModal.play(hero, { title: STR.mythFormedTitle, cageTint: 14170714 });
+    this.refreshAll();
   }
   // Equipe nova liberada (Chefe vencido): comemora uma vez.
   celebrateTeam(t) {
@@ -17407,11 +17594,11 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
   // ---------- Configurações ----------
   buildSettingsPanel() {
     const panel = new Panel(this, STR.settingsTitle, () => this.showTab("battle"));
-    const info = txt(this, 24, 120, STR.autosaveInfo, 22, TXT.dim).setWordWrapWidth(W28 - 48);
+    const info = txt(this, 24, 120, STR.autosaveInfo, 22, TXT.dim).setWordWrapWidth(W29 - 48);
     let armed = false;
     let disarmTimer = null;
     let soundBtn = null;
-    const resetBtn = new Button(this, W28 / 2, 260, W28 - 120, 100, STR.resetButton, () => {
+    const resetBtn = new Button(this, W29 / 2, 260, W29 - 120, 100, STR.resetButton, () => {
       if (!armed) {
         armed = true;
         resetBtn.setLabel(STR.resetConfirm).setColors(COL.danger, COL.dangerBorder);
@@ -17434,7 +17621,7 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
       this.showTab("battle");
       this.toast.show(STR.resetDone);
     }, { fontSize: 26, color: COL.card, border: COL.border });
-    soundBtn = new Button(this, W28 / 2, 400, W28 - 120, 84, economy.muted ? STR.soundOff : STR.soundOn, () => {
+    soundBtn = new Button(this, W29 / 2, 400, W29 - 120, 84, economy.muted ? STR.soundOff : STR.soundOn, () => {
       economy.muted = !economy.muted;
       Sfx.setMuted(economy.muted);
       soundBtn.setLabel(economy.muted ? STR.soundOff : STR.soundOn);
@@ -17442,9 +17629,9 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
     }, { fontSize: 26, color: COL.card, border: COL.border });
     this.fsSettingsBtn = new Button(
       this,
-      W28 / 2,
+      W29 / 2,
       520,
-      W28 - 120,
+      W29 - 120,
       84,
       this.scale.isFullscreen ? STR.fullscreenOff : STR.fullscreenOn,
       () => this.toggleFullscreen(),
@@ -17458,14 +17645,14 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
     if (!this.fullscreenAvailable()) this.fsSettingsBtn.setEnabled(false);
     const accItems = [];
     if (Cloud.online) {
-      accItems.push(txt(this, W28 / 2, 632, STR.account(Cloud.profile?.nickname || "\u2014"), 20, TXT.dim).setOrigin(0.5));
-      accItems.push(new Button(this, W28 / 2 - 150, 700, 280, 76, STR.accountLogout, async () => {
+      accItems.push(txt(this, W29 / 2, 632, STR.account(Cloud.profile?.nickname || "\u2014"), 20, TXT.dim).setOrigin(0.5));
+      accItems.push(new Button(this, W29 / 2 - 150, 700, 280, 76, STR.accountLogout, async () => {
         SaveSystem.save(economy);
         await Cloud.signOut();
         window.location.reload();
       }, { fontSize: 22, color: COL.card, border: COL.border }));
       let armedDel = false;
-      const delBtn = new Button(this, W28 / 2 + 150, 700, 280, 76, STR.accountDelete, async () => {
+      const delBtn = new Button(this, W29 / 2 + 150, 700, 280, 76, STR.accountDelete, async () => {
         if (!armedDel) {
           armedDel = true;
           delBtn.setLabel(STR.accountDeleteConfirm).setColors(COL.danger, COL.dangerBorder);
@@ -17490,8 +17677,8 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
       }, { fontSize: 20, color: COL.card, border: COL.border });
       accItems.push(delBtn);
     } else {
-      accItems.push(txt(this, W28 / 2, 632, STR.accountGuest, 20, TXT.dim).setOrigin(0.5));
-      accItems.push(new Button(this, W28 / 2, 700, W28 - 120, 76, STR.accountLogin, () => {
+      accItems.push(txt(this, W29 / 2, 632, STR.accountGuest, 20, TXT.dim).setOrigin(0.5));
+      accItems.push(new Button(this, W29 / 2, 700, W29 - 120, 76, STR.accountLogin, () => {
         SaveSystem.save(economy);
         try {
           localStorage.removeItem(GUEST_KEY);
@@ -17519,7 +17706,7 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
     let ty = 790;
     const showTests = !ONLINE.beta || /[?&]teste\b/.test(window.location.search) || window.__TEST_BOSS;
     if (window.__TEST_BOSS) {
-      testItems.push(new Button(this, W28 / 2, ty, W28 - 120, 80, STR.testBossExit, () => {
+      testItems.push(new Button(this, W29 / 2, ty, W29 - 120, 80, STR.testBossExit, () => {
         try {
           localStorage.removeItem(MODE);
         } catch (e) {
@@ -17529,7 +17716,7 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
       }, { fontSize: 24, color: COL.danger, border: COL.dangerBorder }));
       ty += 90;
     }
-    testItems.push(txt(this, W28 / 2, ty, STR.testTitle, 20, TXT.dim).setOrigin(0.5).setWordWrapWidth(W28 - 80).setAlign("center"));
+    testItems.push(txt(this, W29 / 2, ty, STR.testTitle, 20, TXT.dim).setOrigin(0.5).setWordWrapWidth(W29 - 80).setAlign("center"));
     ty += 50;
     const per = economy.spw / BALANCE.stage.zonesPerWorld;
     WORLDS.forEach((wd, w) => {
@@ -17888,9 +18075,10 @@ ${STR.revealAllLeft(left)}` : "");
     if (this.panels?.skills.isOpen) this.panels.skills.refresh();
     if (this.itemDetail?.isOpen) this.itemDetail.refresh();
   }
-  onColossusEnd({ damage, crystals, essence, gemKey: gemKey2, newBest, weekBest, nextTier }) {
+  onColossusEnd({ damage, crystals, essence, gemKey: gemKey2, newBest, weekBest, nextTier, mythShards }) {
     Sfx.play(newBest ? "reward" : "fail");
     const items = [];
+    if (mythShards) items.push({ icon: "crystal", text: STR.mythGot(mythShards), color: "#ff7a94" });
     if (crystals) items.push({ icon: "crystal", text: STR.rewardCrystals(crystals), color: "#9fe8ff" });
     if (essence) items.push({ icon: "essence", text: `${essence} ess\xEAncia`, color: "#c8b0ff" });
     if (gemKey2) items.push({ icon: `gem_${gemKey2.split(":")[0]}`, text: gemLabel(gemKey2), color: "#ffa0d8" });
@@ -17946,21 +18134,21 @@ ${STR.colossusNext(fmt(nextTier))}`;
   showBigBanner(title, sub, color = 15251530, { y = L6.arenaY + L6.arenaH * 0.42, hold = 1500 } = {}) {
     const hex2 = "#" + color.toString(16).padStart(6, "0");
     const c = this.add.container(0, y).setDepth(210);
-    const band = this.add.rectangle(W28 / 2, 0, W28, 150, 919318, 0.88);
-    const lineT = this.add.rectangle(W28 / 2, -75, W28, 6, color);
-    const lineB = this.add.rectangle(W28 / 2, 75, W28, 6, color);
-    const t = txt(this, W28 / 2, sub ? -16 : 0, title, 58, hex2, true).setOrigin(0.5).setStroke("#0e0716", 10);
-    fit(t, W28 - 60);
+    const band = this.add.rectangle(W29 / 2, 0, W29, 150, 919318, 0.88);
+    const lineT = this.add.rectangle(W29 / 2, -75, W29, 6, color);
+    const lineB = this.add.rectangle(W29 / 2, 75, W29, 6, color);
+    const t = txt(this, W29 / 2, sub ? -16 : 0, title, 58, hex2, true).setOrigin(0.5).setStroke("#0e0716", 10);
+    fit(t, W29 - 60);
     const parts = [band, lineT, lineB, t];
-    if (sub) parts.push(fit(txt(this, W28 / 2, 40, sub, 24, TXT.main, true).setOrigin(0.5), W28 - 80));
+    if (sub) parts.push(fit(txt(this, W29 / 2, 40, sub, 24, TXT.main, true).setOrigin(0.5), W29 - 80));
     c.add(parts);
     band.scaleY = 0;
     lineT.scaleX = 0;
     lineB.scaleX = 0;
-    t.x = -W28 / 2;
+    t.x = -W29 / 2;
     this.tweens.add({ targets: band, scaleY: 1, duration: 180, ease: "Quad.easeOut" });
     this.tweens.add({ targets: [lineT, lineB], scaleX: 1, duration: 260, ease: "Quad.easeOut" });
-    this.tweens.add({ targets: t, x: W28 / 2, duration: 320, delay: 80, ease: "Back.easeOut" });
+    this.tweens.add({ targets: t, x: W29 / 2, duration: 320, delay: 80, ease: "Back.easeOut" });
     const sparks = this.add.particles(0, 0, "spark", {
       speed: { min: 120, max: 360 },
       lifespan: 800,
@@ -17970,8 +18158,8 @@ ${STR.colossusNext(fmt(nextTier))}`;
       tint: [color, 16777215]
     }).setDepth(211);
     this.time.delayedCall(260, () => {
-      sparks.explode(18, W28 / 2 - 200, y);
-      sparks.explode(18, W28 / 2 + 200, y);
+      sparks.explode(18, W29 / 2 - 200, y);
+      sparks.explode(18, W29 / 2 + 200, y);
     });
     this.tweens.add({
       targets: c,
@@ -18050,9 +18238,11 @@ ${STR.colossusNext(fmt(nextTier))}`;
     stars,
     starsGained,
     milestones,
-    exSealed
+    exSealed,
+    mythShards
   }) {
     if (exSealed) this.time.delayedCall(2600, () => this.toast.show(STR.exSealedGot, 2800));
+    if (mythShards) this.time.delayedCall(exSealed ? 5600 : 1800, () => this.toast.show(STR.mythGot(mythShards), 2600));
     this.bannerGold.setText(STR.goldGained(fmt(gold)));
     const showStars = !!stars;
     this.bannerStars.forEach((img, i) => {
@@ -18084,7 +18274,7 @@ ${STR.colossusNext(fmt(nextTier))}`;
     if (stars === 3) {
       this.time.delayedCall(720, () => {
         Sfx.play("perfect");
-        const t = txt(this, W28 / 2, L6.arenaY + L6.arenaH / 2 - 190, STR.perfect, 54, TXT.gold, true).setOrigin(0.5).setStroke("#12081c", 10).setDepth(55).setScale(0).setAngle(-6);
+        const t = txt(this, W29 / 2, L6.arenaY + L6.arenaH / 2 - 190, STR.perfect, 54, TXT.gold, true).setOrigin(0.5).setStroke("#12081c", 10).setDepth(55).setScale(0).setAngle(-6);
         this.tweens.add({ targets: t, scale: 1, duration: 260, ease: "Back.easeOut" });
         this.tweens.add({ targets: t, y: t.y - 30, alpha: 0, delay: 1100, duration: 400, onComplete: () => t.destroy() });
         const p = this.add.particles(0, 0, "spark", {
@@ -18095,7 +18285,7 @@ ${STR.colossusNext(fmt(nextTier))}`;
           tint: [15251530, 16773544, 16777215],
           emitting: false
         }).setDepth(56);
-        p.explode(40, W28 / 2, t.y);
+        p.explode(40, W29 / 2, t.y);
         this.time.delayedCall(1300, () => p.destroy());
       });
     }
