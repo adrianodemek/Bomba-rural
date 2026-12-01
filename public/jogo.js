@@ -702,9 +702,11 @@ function pickRes() {
     const shown = Math.min(vh, vw * H / W29) * dpr;
     let r = shown / H;
     r = Math.min(2, Math.max(0.5, r || 2));
+    const touch = (navigator.maxTouchPoints || 0) > 0 && Math.min(window.screen?.width || 9999, window.screen?.height || 9999) < 900;
+    if (touch) r = Math.min(r, 1.25);
     const mem = navigator.deviceMemory;
-    if (mem && mem <= 2) r = Math.min(r, 1.25);
-    else if (mem && mem <= 4) r = Math.min(r, 1.5);
+    if (mem && mem <= 2) r = Math.min(r, 1);
+    else if (mem && mem <= 4) r = Math.min(r, 1.15);
     return Math.round(r * 100) / 100;
   } catch (e) {
     return 2;
@@ -5501,8 +5503,8 @@ Melhor da semana: ${best}`,
     expedition: "Voc\xEA mandou um her\xF3i em expedi\xE7\xE3o",
     boss: "Voc\xEA derrotou o Chefe Cristal"
   },
-  journeyWhy: (did) => `\u2713 ${did}!
-Seu pr\xEAmio por essa tarefa:`,
+  journeyWhy: (task) => `TAREFA CONCLU\xCDDA
+\u2713 ${task}`,
   journeyNextTip: (task) => `PR\xD3XIMA TAREFA
 ${task}`,
   journeyBar: (i, n, task) => `Jornada ${i}/${n}: ${task}`,
@@ -7116,12 +7118,13 @@ var BattleScene = class extends Phaser.Scene {
   // Ordem de download dos cenários: zonas seguintes deste mundo, depois os próximos mundos.
   // Só o mundo atual e o começo do próximo: não enche a memória do celular com cenários longe.
   prefetchOrder() {
+    if (economy.mode === "endless") return ["abyss"];
+    if (economy.mode === "colossus") return ["colossus"];
     const w = economy.world;
-    const out = [0, 1, 2].map((z) => `${w}_${z}`);
-    if (w + 1 < WORLDS.length) out.push(`${w + 1}_0`);
-    if (economy.endlessUnlocked()) out.push("abyss", "colossus");
-    if (economy.mode === "endless") out.unshift("abyss");
-    if (economy.mode === "colossus") out.unshift("colossus");
+    const z = economy.arenaZone;
+    const out = [`${w}_${z}`];
+    if (z < 2) out.push(`${w}_${z + 1}`);
+    else if (w + 1 < WORLDS.length) out.push(`${w + 1}_0`);
     return out;
   }
   // ---------- Clima, hora do dia e arena do chefe ----------
@@ -17128,7 +17131,7 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
     if (r.reward.cages) items.push({ icon: "cage", scale: 3, text: `${r.reward.cages} gaiola${r.reward.cages > 1 ? "s" : ""}`, color: TXT.good });
     if (r.reward.sealed) items.push({ icon: "sealed", scale: 4, text: STR.rewardSealed(r.reward.sealed), color: "#e8c890" });
     const next = journeyStep();
-    const did = STR.journeyDidTasks[r.step.id] || STR.journeyTasks[r.step.id];
+    const did = STR.journeyTasks[r.step.id];
     const sub = next ? STR.journeyWhy(did) : `${STR.journeyWhy(did)}`;
     const title = next ? STR.journeyClaimTitle(r.index, JOURNEY.length) : STR.journeyDoneTitle;
     const tip = next ? {
