@@ -5018,7 +5018,7 @@ var STR = {
   // Ritual
   ritualTitle: "Ritual",
   ritualRooms: { forja: "Forja", gemas: "Gemas", camara: "Altar" },
-  ritualRoomNames: { forja: "Ferreira Brasa", gemas: "Alquimista Lume", camara: "Guardi\xE3o Runa" },
+  ritualRoomNames: { forja: "Ferreiro Brasa", gemas: "Alquimista Lume", camara: "Guardi\xE3o Runa" },
   forgePick: "Escolha um item para fortalecer na bigorna:",
   itemInfo: "Ficha",
   forgeEmpty: "Sem itens ainda. Revele lacrados no Invent\xE1rio.",
@@ -5477,7 +5477,7 @@ Melhor da semana: ${best}`,
   unlockTitle: "Nova \xE1rea liberada!",
   unlockDesc: {
     inventory: "Invent\xE1rio: revele itens lacrados, vista seus her\xF3is e organize a bolsa.",
-    forge: "Ritual: a Ferreira fortalece itens, a Alquimista funde gemas e o Guardi\xE3o sobe a raridade.",
+    forge: "Ritual: o Ferreiro fortalece itens, a Alquimista funde gemas e o Guardi\xE3o sobe a raridade.",
     skills: "Habilidades: gaste pontos na \xE1rvore e deixe toda a equipe mais forte.",
     house: "Casa: c\xE1psulas recuperam energia e expedi\xE7\xF5es trazem pr\xEAmios enquanto voc\xEA joga."
   },
@@ -9355,7 +9355,7 @@ function gemEffect(key) {
 }
 
 // src/config/ritualArt.js
-var RITUAL_ART = { "forja": { "bg": "assets/ui/ritual/forja.jpg", "res": 2, "stage": [0.47, 0.38], "slot": 170, "npc": [0.8, 0.97], "accent": 14711354, "dark": 1707530, "npcSheet": { "file": "assets/ui/ritual/forja_npc.png", "fw": 552, "fh": 775, "frames": 8, "res": 2 } }, "gemas": { "bg": "assets/ui/ritual/gemas.jpg", "res": 2, "stage": [0.5, 0.4], "gemIn": 0.29, "gemOut": 0.62, "npc": [0.855, 0.97], "accent": 3852456, "dark": 662038, "npcSheet": { "file": "assets/ui/ritual/gemas_npc.png", "fw": 625, "fh": 773, "frames": 8, "res": 2 } } };
+var RITUAL_ART = { "forja": { "bg": "assets/ui/ritual/forja.jpg", "res": 2, "stage": [0.513, 0.4], "slot": 170, "npc": [0.86, 0.97], "accent": 14711354, "dark": 1707530, "npcSheet": { "file": "assets/ui/ritual/forja_npc.png", "fw": 672, "fh": 770, "frames": 8, "res": 2 } }, "gemas": { "bg": "assets/ui/ritual/gemas.jpg", "res": 2, "stage": [0.5, 0.4], "gemIn": 0.3, "gemOut": 0.545, "gemX": 0.486, "gemGap": 104, "gemSize": 112, "npc": [0.86, 0.97], "accent": 3852456, "dark": 662038, "npcSheet": { "file": "assets/ui/ritual/gemas_npc.png", "fw": 625, "fh": 773, "frames": 8, "res": 2 } } };
 
 // src/ui/RitualPanel.js
 var W2 = BALANCE.screen.width;
@@ -9452,7 +9452,8 @@ var RitualPanel = class extends Panel {
     const hero = s.add.sprite(0, size * 0.04, "hero0_down_0").setScale(size / 52).setVisible(false);
     const plus = bigText(s, 0, -6, "+", Math.round(size * 0.42), "#c8962a").setAlpha(0.85);
     const badge = bigText(s, -size / 2 + 16, -size / 2 + 18, "", Math.max(18, Math.round(size * 0.2)), "#ffe27a").setOrigin(0, 0.5);
-    const c = s.add.container(x, y, [glow, bg, back, icon, hero, plus, badge]);
+    const shadow = s.add.ellipse(0, size * 0.46, size * 0.6, size * 0.14, 0, 0.35).setVisible(false);
+    const c = s.add.container(x, y, [shadow, glow, bg, back, icon, hero, plus, badge]);
     bg.setInteractive({ useHandCursor: true });
     bg.on("pointerup", () => {
       if (!this.busy) {
@@ -9461,11 +9462,25 @@ var RitualPanel = class extends Panel {
       }
     });
     v.add(c);
-    const sl = { c, glow, bg, back, icon, hero, plus, badge, size, get x() {
+    const sl = { c, glow, bg, back, icon, hero, plus, badge, shadow, size, floating: false, get x() {
       return c.x;
     }, get y() {
       return c.y;
     } };
+    sl.setFloating = (on) => {
+      sl.floating = on;
+      bg.setAlpha(on ? 1e-3 : 1);
+      back.setAlpha(on ? 0 : 1);
+      shadow.setVisible(on);
+      if (on && !sl.bob) sl.bob = s.tweens.add({ targets: [icon, hero, glow], y: "-=6", duration: 1300, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+      if (!on && sl.bob) {
+        sl.bob.stop();
+        sl.bob = null;
+        icon.setY(0);
+        glow.setY(0);
+        hero.setY(size * 0.04);
+      }
+    };
     sl.set = (tex, rarity, label = "", heroObj = null) => {
       const filled = !!tex || !!heroObj;
       icon.setVisible(!!tex && !heroObj).setAlpha(1);
@@ -9477,7 +9492,7 @@ var RitualPanel = class extends Panel {
         setHeroPortrait(hero, heroObj);
       }
       setRarityBack(back, filled && rarity !== null ? rarity : null);
-      glow.setFillStyle(filled && rarity !== null ? RARITY_COLORS[rarity] : 16777215, filled && rarity !== null ? 0.3 : 0);
+      glow.setFillStyle(filled && rarity !== null ? RARITY_COLORS[rarity] : 16777215, filled && rarity !== null ? 0.3 : sl.floating ? 0.16 : 0);
       bg.setStrokeStyle(4, filled && rarity !== null && rarity > 0 ? RARITY_COLORS[rarity] : 13145642);
       badge.setText(label);
     };
@@ -9508,8 +9523,9 @@ var RitualPanel = class extends Panel {
     const done = () => {
       [bgKey, npcKey].forEach((k) => s.textures.exists(k) && s.textures.get(k).setFilter(Phaser.Textures.FilterMode.LINEAR));
       if (art.npcSheet && s.textures.exists(npcKey) && !s.anims.exists(`${npcKey}_idle`)) {
-        s.anims.create({ key: `${npcKey}_idle`, frames: s.anims.generateFrameNumbers(npcKey, { start: 0, end: 3 }), frameRate: 4, repeat: -1, yoyo: true });
-        s.anims.create({ key: `${npcKey}_cheer`, frames: s.anims.generateFrameNumbers(npcKey, { start: 4, end: 7 }), frameRate: 8, repeat: 1 });
+        const f = (n, d) => ({ key: npcKey, frame: n, duration: d });
+        s.anims.create({ key: `${npcKey}_idle`, frames: [f(0, 1800), f(1, 260), f(0, 1400), f(2, 160), f(0, 1600), f(3, 300), f(0, 900)], repeat: -1 });
+        s.anims.create({ key: `${npcKey}_cheer`, frames: [f(4, 90), f(5, 110), f(6, 260), f(5, 110), f(6, 220), f(7, 160), f(4, 120)], repeat: 0 });
       }
       cb(s.textures.exists(bgKey));
     };
@@ -9545,8 +9561,12 @@ var RitualPanel = class extends Panel {
       this.paintBg.setTexture(`ritual_${view}`).setDisplaySize(W2, ROOM_H);
       const npcKey = `ritual_${view}_npc`;
       if (art.npcSheet && this.scene.textures.exists(npcKey)) {
-        this.npc.setTexture(npcKey, 0).setScale(1 / art.npcSheet.res).setPosition(art.npc[0] * W2, TOP + art.npc[1] * ROOM_H).setVisible(true);
+        const sc = 1 / art.npcSheet.res;
+        this.npc.setTexture(npcKey, 0).setScale(sc).setPosition(art.npc[0] * W2, TOP + art.npc[1] * ROOM_H).setVisible(true);
         this.npc.play(`${npcKey}_idle`, true);
+        if (this.breath) this.breath.stop();
+        this.npc.npcScale = sc;
+        this.breath = this.scene.tweens.add({ targets: this.npc, scaleY: sc * 1.018, scaleX: sc * 0.995, duration: 1500, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
       }
     } else if (this.room.setRoom(view)) {
       const k = ROOM_H / 360;
@@ -9555,14 +9575,18 @@ var RitualPanel = class extends Panel {
     if (view === "gemas") {
       const yi = painted && art.gemIn ? TOP + art.gemIn * ROOM_H : 250;
       const yo = painted && art.gemOut ? TOP + art.gemOut * ROOM_H : 452;
-      const dx = painted ? -26 : 0;
-      this.gIn.forEach((sl, k) => {
-        sl.c.setPosition(W2 / 2 + dx + (k - 1) * 146, yi);
-        sl.bg.setFillStyle(1182238, painted ? 0.5 : 1);
+      const gx = painted && art.gemX ? art.gemX * W2 : W2 / 2;
+      const gap = painted && art.gemGap ? art.gemGap : 146;
+      const k = painted && art.gemSize ? art.gemSize / 124 : 1;
+      this.gIn.forEach((sl, i) => {
+        sl.c.setPosition(gx + (i - 1) * gap, yi).setScale(k);
+        sl.base = k;
+        sl.setFloating(painted);
       });
-      this.gOut.c.setPosition(W2 / 2 + dx, yo);
-      this.gArrow.setX(W2 / 2 + dx);
-      this.gOutLvl.setX(W2 / 2 + dx - 96);
+      this.gOut.c.setPosition(gx, yo);
+      this.gOut.setFloating(painted);
+      this.gArrow.setX(gx).setVisible(!painted);
+      this.gOutLvl.setX(gx - (painted ? 70 : 96));
       this.gOut.bg.setFillStyle(1182238, painted ? 0.5 : 1);
       this.gArrow.setY((yi + yo) / 2 + 6);
       this.gOutLvl.setY(yo);
@@ -9574,7 +9598,7 @@ var RitualPanel = class extends Panel {
       const k = painted && art.slot ? art.slot / 200 : 1;
       this.fSlot.c.setPosition(sx, sy).setScale(k);
       this.fSlot.base = k;
-      this.fSlot.bg.setFillStyle(1182238, painted ? 0.55 : 1);
+      this.fSlot.setFloating(painted);
       const ny = painted ? TOP + ROOM_H - 30 : 506;
       this.fName.setY(ny);
       this.fHint.setY(ny);
@@ -9586,6 +9610,8 @@ var RitualPanel = class extends Panel {
     const key = `ritual_${view}_npc`;
     if (this.npc.visible && this.scene.anims.exists(`${key}_cheer`)) {
       this.npc.play(`${key}_cheer`);
+      const y0 = this.npc.y;
+      this.scene.tweens.add({ targets: this.npc, y: y0 - 14, duration: 180, yoyo: true, ease: "Quad.easeOut", onComplete: () => this.npc.setY(y0) });
       this.npc.once("animationcomplete", () => this.npc.play(`${key}_idle`, true));
     } else this.room.cheer();
   }
