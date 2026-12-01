@@ -723,6 +723,39 @@ factory.text = function text(x, y, value, style) {
   t.texture?.setFilter?.(Phaser.Textures.FilterMode.LINEAR);
   return t;
 };
+{
+  const TS = Phaser.GameObjects.TextStyle.prototype;
+  const same = (name, test) => {
+    const orig = TS[name];
+    TS[name] = function(...a) {
+      return test.call(this, ...a) ? this.parent : orig.apply(this, a);
+    };
+  };
+  same("setColor", function(c) {
+    return this.color === c;
+  });
+  same("setFill", function(c) {
+    return this.color === c;
+  });
+  same("setStroke", function(c, t) {
+    return this.stroke === c && (t === void 0 || this.strokeThickness === t);
+  });
+  same("setAlign", function(a) {
+    return this.align === (a || "left");
+  });
+  same("setFontStyle", function(f) {
+    return this.fontStyle === f;
+  });
+  same("setFontSize", function(n) {
+    return this.fontSize === (typeof n === "number" ? `${n}px` : n);
+  });
+  same("setWordWrapWidth", function(w, adv) {
+    return this.wordWrapWidth === w && (adv === void 0 || this.wordWrapUseAdvanced === !!adv);
+  });
+  same("setBackgroundColor", function(c) {
+    return this.backgroundColor === c;
+  });
+}
 
 // src/scenes/BootScene.js
 var BootScene = class extends Phaser.Scene {
