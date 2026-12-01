@@ -5486,6 +5486,25 @@ Melhor da semana: ${best}`,
     expedition: "Mande um her\xF3i em expedi\xE7\xE3o (Casa)",
     boss: "Derrote o Chefe Cristal da Fase 24"
   },
+  // O que o jogador fez para ganhar o prêmio (mostrado na janela da recompensa).
+  journeyDidTasks: {
+    stage1: "Voc\xEA concluiu a Fase 1",
+    level2: "Voc\xEA subiu um her\xF3i ao n\xEDvel 2",
+    stage3: "Voc\xEA concluiu a Fase 3",
+    summon: "Voc\xEA invocou um her\xF3i",
+    reveal: "Voc\xEA revelou um item lacrado",
+    equip: "Voc\xEA equipou um item num her\xF3i",
+    level10: "Voc\xEA levou um her\xF3i ao n\xEDvel 10",
+    stage6: "Voc\xEA concluiu a Fase 6",
+    tree: "Voc\xEA comprou uma melhoria em Habilidades",
+    stage10: "Voc\xEA concluiu a Fase 10",
+    expedition: "Voc\xEA mandou um her\xF3i em expedi\xE7\xE3o",
+    boss: "Voc\xEA derrotou o Chefe Cristal"
+  },
+  journeyWhy: (did) => `\u2713 ${did}!
+Seu pr\xEAmio por essa tarefa:`,
+  journeyNextTip: (task) => `PR\xD3XIMA TAREFA
+${task}`,
   journeyBar: (i, n, task) => `Jornada ${i}/${n}: ${task}`,
   journeyReady: "Tarefa conclu\xEDda! Toque para pegar o pr\xEAmio",
   journeyClaimTitle: (i, n) => `Jornada ${i}/${n} conclu\xEDda!`,
@@ -8954,7 +8973,12 @@ var RewardModal = class extends Modal {
     this.subtitle.setText(subtitle || "");
     const subH = subtitle ? this.subtitle.height + 22 : 8;
     const rowsH = n * (ROW_H + ROW_GAP);
-    const tipH = tip ? 84 : 0;
+    let tipBox = 70;
+    if (tip) {
+      this.tipText.setScale(1).setWordWrapWidth(WIN_W - (tip.onTap ? 190 : 150)).setText(tip.text);
+      tipBox = Math.max(70, Math.ceil(this.tipText.height) + 22);
+    }
+    const tipH = tip ? tipBox + 14 : 0;
     const H = ICON_ZONE + 86 + subH + rowsH + tipH + 132;
     const y0 = Math.max(16, MID - H / 2);
     this.bg.setPosition(X0, y0).setDisplaySize(WIN_W, H);
@@ -8996,10 +9020,12 @@ var RewardModal = class extends Modal {
     [this.tipBg, this.tipIcon, this.tipText, this.tipArrow].forEach((o) => o.setVisible(!!tip));
     if (tip) {
       this.tipBg.setY(y + 2);
+      this.tipBg.resize?.(WIN_W - 60, tipBox);
+      const cy = y + 2 + tipBox / 2;
       this.fitIcon(this.tipIcon, tip.icon || "icon_premium", tip.frame, 44);
-      this.tipIcon.setY(y + 37);
-      this.tipText.setText(tip.text).setY(y + 37);
-      this.tipArrow.setY(y + 35).setVisible(!!tip.onTap);
+      this.tipIcon.setY(cy);
+      this.tipText.setY(cy);
+      this.tipArrow.setY(cy - 2).setVisible(!!tip.onTap);
       y += tipH;
     }
     this.btn.setY(y0 + H - 74);
@@ -17102,9 +17128,15 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
     if (r.reward.cages) items.push({ icon: "cage", scale: 3, text: `${r.reward.cages} gaiola${r.reward.cages > 1 ? "s" : ""}`, color: TXT.good });
     if (r.reward.sealed) items.push({ icon: "sealed", scale: 4, text: STR.rewardSealed(r.reward.sealed), color: "#e8c890" });
     const next = journeyStep();
-    const sub = next ? STR.journeyNext(STR.journeyTasks[next.id]) : STR.journeyDoneSub;
+    const did = STR.journeyDidTasks[r.step.id] || STR.journeyTasks[r.step.id];
+    const sub = next ? STR.journeyWhy(did) : `${STR.journeyWhy(did)}`;
     const title = next ? STR.journeyClaimTitle(r.index, JOURNEY.length) : STR.journeyDoneTitle;
-    this.rewardModal.show({ top: { icon: "star", size: 190 }, ribbon: "blue", title, subtitle: sub, items });
+    const tip = next ? {
+      icon: "star",
+      text: STR.journeyNextTip(STR.journeyTasks[next.id]),
+      onTap: next.hint && tabUnlocked(next.hint) ? () => this.showTab(next.hint) : null
+    } : { icon: "star", text: STR.journeyDoneSub };
+    this.rewardModal.show({ top: { icon: "star", size: 190 }, ribbon: "blue", title, subtitle: sub, items, tip });
   }
   // Equipe nova liberada (Chefe vencido): comemora uma vez.
   celebrateTeam(t) {
