@@ -361,8 +361,14 @@ var BALANCE = {
     // 3 heróis da mesma raridade → 1 aleatório da seguinte
     // Custo em "fases de ouro" (ouro de uma fase): itens pela fase onde caíram, heróis pela fase atual.
     // Comum→Incomum · Incomum→Raro · Raro→Lendário · Lendário→Mítico
-    itemStages: [1, 3, 10, 30],
-    heroStages: [3, 10, 40, 150],
+    // 01/12: bem mais caro (antes 1·3·10·30 e 3·10·40·150 — o Altar levava só 1–2% do ouro e dava Lendários de graça).
+    itemStages: [3, 10, 40, 150],
+    heroStages: [8, 35, 180, 900],
+    // Chance de dar certo por raridade de origem (Comum→Incomum … Lendário→Mítico). Se falhar, as peças voltam
+    // e só o ouro se perde. Bênção do Guardião: item sai com +3 de forja, herói nasce com 1 estrela.
+    chance: [1, 0.9, 0.7, 0.5],
+    blessChance: 0.1,
+    blessForge: 3,
     stageGold: 94,
     // ouro de uma fase no nível 1 (a escala da fase multiplica)
     // Piso = preço antigo (vale no começo, para não sair fazendo heróis e itens de graça):
@@ -5263,6 +5269,14 @@ var STR = {
   altarTitleHeroes: "3 her\xF3is iguais \u279C 1 melhor",
   altarSubPick: (n) => `Faltam ${n}: mesmo espa\xE7o e mesma raridade`,
   altarReady: "\u2713 Pronto para combinar!",
+  altarConfirm: (c) => `Arriscar? ${c}% de chance`,
+  altarChance: (c) => `\u{1F3B2} Chance ${c}%`,
+  altarReadyChance: (c) => c >= 100 ? "\u2713 Pronto! Sucesso garantido \xB7 10% de B\xEAn\xE7\xE3o" : `\u2713 Pronto! ${c}% de chance \xB7 se falhar, as pe\xE7as voltam`,
+  altarStampFail: "FALHOU",
+  altarStampBless: "B\xCAN\xC7\xC3O!",
+  altarFailToast: "O ritual falhou: as pe\xE7as voltaram, o ouro foi consumido. Tente de novo!",
+  altarBlessItem: "B\xEAn\xE7\xE3o do Guardi\xE3o! O item saiu com +3 de forja",
+  altarBlessHero: "B\xEAn\xE7\xE3o do Guardi\xE3o! O her\xF3i nasceu com 1 estrela",
   altarAuto: "\u2728 Preencher sozinho",
   altarClear: "Limpar",
   altarNeedMore: (n) => `Faltam ${n} pe\xE7a${n > 1 ? "s" : ""} no altar`,
@@ -9137,6 +9151,17 @@ function canCombine(rec, onField = /* @__PURE__ */ new Set()) {
   if (rec.kind === "item") return freeItems(rec.slot, rec.rarity).length >= A2.items;
   return freeHeroes(rec.rarity, onField).length >= A2.heroes && economy.heroes.length - (A2.heroes - 1) >= 3;
 }
+var altarChance = (rarity) => A2.chance?.[rarity] ?? 1;
+function roll(rarity) {
+  const ok = Math.random() < altarChance(rarity);
+  return { ok, bless: ok && Math.random() < (A2.blessChance || 0) };
+}
+function bless(out) {
+  if (out.item) out.item.plus = Math.min(BALANCE.forge.maxPlus, (out.item.plus || 0) + (A2.blessForge || 3));
+  if (out.hero) out.hero.stars = Math.max(out.hero.stars || 0, 1);
+  out.bless = true;
+  return out;
+}
 function altarItemOk(it) {
   return !!it && !it.cls && !it.locked && !economy.equippedBy(it.uid) && it.rarity < MAX_RARITY;
 }
@@ -9161,11 +9186,17 @@ function combineChosen(kind, uids, onField = /* @__PURE__ */ new Set()) {
     const cost2 = itemRecipeCost(rarity2, items);
     if (economy.gold < cost2) return null;
     economy.spendGold(cost2);
+    const r02 = roll(rarity2);
+    if (!r02.ok) {
+      economy.emit("items");
+      return { fail: true };
+    }
     const best = items.reduce((a, b) => b.ilvl > a.ilvl ? b : a);
     items.forEach((it) => economy.removeItem(it.uid));
     const item = economy.addItem(rollItem(best.ilvl, best.world, { slot, rarity: rarity2 + 1, diff: best.diff }));
+    const out2 = r02.bless ? bless({ item }) : { item };
     economy.emit("items");
-    return { item };
+    return out2;
   }
   const hs = uids.map((u) => economy.heroes.find((h) => h.uid === u));
   if (hs.length !== A2.heroes || hs.some((h) => !altarHeroOk(h, onField))) return null;
@@ -9174,13 +9205,19 @@ function combineChosen(kind, uids, onField = /* @__PURE__ */ new Set()) {
   const cost = heroRecipeCost(rarity);
   if (economy.gold < cost) return null;
   economy.spendGold(cost);
+  const r0 = roll(rarity);
+  if (!r0.ok) {
+    economy.emit("roster");
+    return { fail: true };
+  }
   hs.forEach((h) => economy.removeHero(h.uid));
   const hero = createRandomHero(rarity + 1);
+  const out = r0.bless ? bless({ hero }) : { hero };
   economy.emit("roster");
   economy.emit("teams");
   economy.emit("items");
   economy.emit("gems");
-  return { hero };
+  return out;
 }
 function autoPick(kind, onField, ref = null) {
   if (kind === "item") {
@@ -10182,7 +10219,9 @@ var RitualPanel = class extends Panel {
     this.aBar = s.add.rectangle(50, CARD_Y2 + 140, 10, 16, 6279242).setOrigin(0, 0.5);
     this.aCount = txt(s, W2 - 48, CARD_Y2 + 140, "", 22, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE2, 4);
     v.add([this.aTitle, this.aSub, this.aBarBg, this.aBar, this.aCount]);
-    this.aGold = this.costChip(s, v, W2 / 2 - 80, COST_Y);
+    this.aGold = this.costChip(s, v, 120, COST_Y);
+    this.aChance = txt(s, W2 - 60, COST_Y, "", 22, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE2, 4);
+    v.add(this.aChance);
     this.altarBtn = new Button(s, W2 / 2, BTN_Y, W2 - 100, 100, STR.altarBtnIdle, () => this.doCombine(), {
       fontSize: 30,
       onDisabledClick: () => this.altarWhy()
@@ -10294,36 +10333,72 @@ var RitualPanel = class extends Panel {
     if (this.busy || this.chosen.length !== this.need()) return;
     const objs = this.chosenObjs();
     if (!objs.length) return;
+    const rarity = objs[0].rarity;
+    const chance = altarChance(rarity);
+    if (chance < 1 && !this.altarArmed) {
+      this.altarArmed = true;
+      this.altarBtn.setLabel(STR.altarConfirm(Math.round(chance * 100)));
+      this.scene.time.delayedCall(2500, () => {
+        if (this.altarArmed) {
+          this.altarArmed = false;
+          this.refresh();
+        }
+      });
+      return;
+    }
+    this.altarArmed = false;
     const s = this.scene;
     this.busy = true;
     this.altarBtn.setEnabled(false);
-    const rarity = objs[0].rarity;
     const col = RARITY_COLORS[rarity + 1];
+    const C = this.aCenter;
+    this.cheer();
     this.aSlots.forEach((sl, k) => {
       if (k >= this.chosen.length) return;
       const src = sl.hero.visible ? sl.hero : sl.icon;
       const ghost = s.add.image(sl.x, sl.y, src.texture.key, src.frame.name).setDisplaySize(70, 70);
       this.views.camara.add(ghost);
-      s.tweens.add({ targets: ghost, x: this.aCenter.x, y: this.aCenter.y, alpha: 0.2, delay: k * 60, duration: 380, ease: "Cubic.easeIn", onComplete: () => ghost.destroy() });
-      sl.set(null, null);
+      s.tweens.add({ targets: ghost, x: C.x, y: C.y, alpha: 0.2, delay: k * 60, duration: 380, ease: "Cubic.easeIn", onComplete: () => ghost.destroy() });
+      sl.c.setAlpha(0.35);
     });
     this.aBeam.setFillStyle(col, 0);
-    s.tweens.add({ targets: this.aBeam, fillAlpha: 0.55, duration: 300, delay: 380, yoyo: true, hold: 240 });
-    s.time.delayedCall(660, () => {
+    [0, 1, 2].forEach((k) => s.time.delayedCall(420 + k * 360, () => {
+      Sfx.play("click");
+      s.tweens.add({ targets: this.aBeam, fillAlpha: 0.25 + k * 0.15, duration: 140, yoyo: true });
+      s.tweens.add({ targets: this.aOut.c, x: C.x + (k % 2 ? 6 : -6), duration: 50, yoyo: true, repeat: 1, onComplete: () => this.aOut.c.setX(C.x) });
+    }));
+    s.time.delayedCall(1560, () => {
       const r = combineChosen(this.altarKind, this.chosen, field);
-      if (r) {
-        Sfx.play("fanfare");
-        this.sparks.explode(44, this.aCenter.x, this.aCenter.y);
-        if (r.item) this.aOut.set(itemIcon(r.item), r.item.rarity);
+      this.aSlots.forEach((sl) => sl.c.setAlpha(1));
+      let wait = 900;
+      if (r && !r.fail) {
+        const bless2 = !!r.bless;
+        Sfx.play(bless2 ? "perfect" : "fanfare");
+        this.aBeam.setFillStyle(bless2 ? 16769658 : col, 0.7);
+        s.tweens.add({ targets: this.aBeam, fillAlpha: 0, duration: 700 });
+        this.sparks.explode(bless2 ? 80 : 44, C.x, C.y);
+        if (r.item) this.aOut.set(itemIcon(r.item), r.item.rarity, r.item.plus ? `+${r.item.plus}` : "");
+        this.aOut.icon.setAlpha(1);
+        this.aSlots.forEach((sl) => sl.set(null, null));
         this.pop(this.aOut);
-        this.showStamp(STR.altarStamp(RARITY_NAMES[rarity + 1]), RARITY_TEXT[rarity + 1], true, 170);
-        this.cheer();
+        if (bless2) {
+          s.cameras.main.flash(260, 255, 230, 140);
+          this.showStamp(STR.altarStampBless, "#ffe27a", true, 170);
+          wait = 1400;
+        } else this.showStamp(STR.altarStamp(RARITY_NAMES[rarity + 1]), RARITY_TEXT[rarity + 1], true, 170);
+        this.chosen = [];
+      } else if (r && r.fail) {
+        Sfx.play("fail");
+        s.cameras.main.shake(220, 8e-3);
+        this.showStamp(STR.altarStampFail, "#d8d0e8", false, 170);
+        s.toast.show(STR.altarFailToast, 2400);
+        wait = 1100;
       } else Sfx.play("fail");
-      this.chosen = [];
-      s.time.delayedCall(800, () => {
+      this.scene.saveSoon?.();
+      s.time.delayedCall(wait, () => {
         this.busy = false;
         this.refresh();
-        if (r) this.onCombined?.(r);
+        if (r && !r.fail) this.onCombined?.(r);
       });
     });
   }
@@ -10362,14 +10437,18 @@ var RitualPanel = class extends Panel {
       const from = RARITY_NAMES[rarity], to = RARITY_NAMES[rarity + 1];
       fit(this.aTitle.setText(this.altarKind === "item" ? STR.altarItem(need, slotById(first.slot).name, from, to) : STR.altarHero(need, from, to)).setColor(RARITY_TEXT[rarity + 1]), W2 - 96);
     } else this.aTitle.setText(this.altarKind === "item" ? STR.altarTitleItems : STR.altarTitleHeroes).setColor(TXT.main);
-    fit(this.aSub.setText(n >= need ? STR.altarReady : STR.altarSubPick(need - n)).setColor(n >= need ? GREEN : TXT.dim), W2 - 96);
+    fit(this.aSub.setText(n >= need ? STR.altarReadyChance(Math.round(altarChance(rarity) * 100)) : STR.altarSubPick(need - n)).setColor(n >= need ? GREEN : TXT.dim), W2 - 96);
     this.aBar.width = Math.max(4, (W2 - 96 - 114) * n / need);
     this.aBar.setFillStyle(n >= need ? 6279242 : 13145642);
     this.aCount.setText(`${n}/${need}`).setColor(n >= need ? GREEN : TXT.main);
     const cost = chosenCost(this.altarKind, this.chosen);
     this.aGold.setVisible(cost !== null);
     if (cost !== null) this.aGold.set("coin", fmt(cost), economy.gold >= cost);
-    this.altarBtn.setLabel(cost !== null ? STR.altarBtn(fmt(cost)) : STR.altarBtnIdle);
+    if (first) {
+      const ch = altarChance(rarity);
+      this.aChance.setVisible(true).setText(STR.altarChance(Math.round(ch * 100))).setColor(ch >= 1 ? GREEN : ch >= 0.7 ? "#ffe27a" : RED);
+    } else this.aChance.setVisible(false);
+    if (!this.altarArmed) this.altarBtn.setLabel(cost !== null ? STR.altarBtn(fmt(cost)) : STR.altarBtnIdle);
     const ok = n === need && cost !== null && economy.gold >= cost && !this.busy && (this.altarKind === "item" || economy.heroes.length - (need - 1) >= 3);
     this.altarBtn.setEnabled(ok);
     this.aClearBtn.setEnabled(n > 0);
@@ -13245,7 +13324,7 @@ var showcaseItem = (g) => ({
   stars: g.t,
   set: g.set,
   ...g.c ? { cls: g.c } : {},
-  affixes: (g.a || []).map(([attr, roll]) => ({ attr, roll }))
+  affixes: (g.a || []).map(([attr, roll2]) => ({ attr, roll: roll2 }))
 });
 
 // src/ui/badges.js
@@ -16336,8 +16415,11 @@ var UIScene = class extends Phaser.Scene {
         onCombined: (r) => {
           SaveSystem.save(economy);
           Sfx.play("reward");
-          if (r.item) this.itemDetail.show(r.item, STR.altarDone);
-          else if (r.hero) this.summonModal.play(r.hero);
+          if (r.item) this.itemDetail.show(r.item, r.bless ? STR.altarBlessItem : STR.altarDone);
+          else if (r.hero) {
+            this.summonModal.play(r.hero);
+            if (r.bless) this.toast.show(STR.altarBlessHero, 2600);
+          }
         }
       }),
       skills: new SkillTreePanel(this, { onClose: () => this.showTab("battle") }),
