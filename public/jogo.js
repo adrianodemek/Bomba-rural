@@ -9355,7 +9355,7 @@ function gemEffect(key) {
 }
 
 // src/config/ritualArt.js
-var RITUAL_ART = { "forja": { "bg": "assets/ui/ritual/forja.jpg", "res": 2, "stage": [0.513, 0.4], "slot": 170, "npc": [0.86, 0.97], "accent": 14711354, "dark": 1707530, "npcSheet": { "file": "assets/ui/ritual/forja_npc.png", "fw": 672, "fh": 770, "frames": 8, "res": 2 } }, "gemas": { "bg": "assets/ui/ritual/gemas.jpg", "res": 2, "stage": [0.5, 0.4], "gemIn": 0.3, "gemOut": 0.545, "gemX": 0.486, "gemGap": 104, "gemSize": 112, "npc": [0.86, 0.97], "accent": 3852456, "dark": 662038, "npcSheet": { "file": "assets/ui/ritual/gemas_npc.png", "fw": 625, "fh": 773, "frames": 8, "res": 2 } }, "camara": { "bg": "assets/ui/ritual/camara.jpg", "res": 2, "stage": [0.48, 0.557], "ring": 168, "npcH": 330, "npc": [0.895, 0.99], "npcGrid": [4, 3], "accent": 9091312, "dark": 660004, "npcSheet": { "file": "assets/ui/ritual/camara_npc.png", "fw": 646, "fh": 690, "frames": 12, "res": 2 } } };
+var RITUAL_ART = { "forja": { "bg": "assets/ui/ritual/forja.jpg", "res": 2, "stage": [0.513, 0.4], "slot": 170, "npc": [0.86, 0.97], "accent": 14711354, "dark": 1707530, "npcSheet": { "file": "assets/ui/ritual/forja_npc.png", "fw": 672, "fh": 770, "frames": 8, "res": 2 } }, "gemas": { "bg": "assets/ui/ritual/gemas.jpg", "res": 2, "stage": [0.5, 0.4], "gemIn": 0.3, "gemOut": 0.545, "gemX": 0.486, "gemGap": 104, "gemSize": 112, "npc": [0.86, 0.97], "accent": 3852456, "dark": 662038, "npcSheet": { "file": "assets/ui/ritual/gemas_npc.png", "fw": 625, "fh": 773, "frames": 8, "res": 2 } }, "camara": { "bg": "assets/ui/ritual/camara.jpg", "res": 2, "stage": [0.333, 0.581], "ring": 152, "npcH": 330, "npc": [0.79, 0.94], "npcGrid": [6, 3], "npcRes": 1.5, "accent": 9091312, "dark": 660004, "npcSheet": { "file": "assets/ui/ritual/camara_npc.png", "fw": 493, "fh": 538, "frames": 18, "res": 1.5 } } };
 
 // src/ui/RitualPanel.js
 var W2 = BALANCE.screen.width;
@@ -9523,10 +9523,17 @@ var RitualPanel = class extends Panel {
     const done = () => {
       [bgKey, npcKey].forEach((k) => s.textures.exists(k) && s.textures.get(k).setFilter(Phaser.Textures.FilterMode.LINEAR));
       if (art.npcSheet && s.textures.exists(npcKey) && !s.anims.exists(`${npcKey}_idle`)) {
-        const f = (n, d) => ({ key: npcKey, frame: n, duration: d });
-        const more = art.npcSheet.frames >= 12;
-        s.anims.create({ key: `${npcKey}_idle`, frames: more ? [f(0, 1600), f(1, 240), f(0, 1100), f(9, 160), f(0, 1300), f(2, 260), f(3, 260), f(0, 1200), f(10, 280), f(11, 280), f(8, 900)] : [f(0, 1800), f(1, 260), f(0, 1400), f(2, 160), f(0, 1600), f(3, 300), f(0, 900)], repeat: -1 });
-        s.anims.create({ key: `${npcKey}_cheer`, frames: [f(4, 90), f(5, 110), f(6, 260), f(5, 110), f(6, 220), f(7, 160), f(4, 120)], repeat: 0 });
+        const f = (n2, d) => ({ key: npcKey, frame: n2, duration: d });
+        const n = art.npcSheet.frames;
+        if (n >= 18) {
+          const row = (r, d) => [0, 1, 2, 3, 4, 5].map((k) => f(r * 6 + k, d));
+          const breathe = [...row(0, 170), ...row(0, 170).reverse()];
+          s.anims.create({ key: `${npcKey}_idle`, frames: [...breathe, ...breathe, ...row(2, 150), ...breathe], repeat: -1 });
+          s.anims.create({ key: `${npcKey}_cheer`, frames: [...row(1, 95), f(10, 220), f(9, 110), f(8, 110), f(0, 120)], repeat: 0 });
+        }
+        const more = n >= 12;
+        if (n < 18) s.anims.create({ key: `${npcKey}_idle`, frames: more ? [f(0, 1600), f(1, 240), f(0, 1100), f(9, 160), f(0, 1300), f(2, 260), f(3, 260), f(0, 1200), f(10, 280), f(11, 280), f(8, 900)] : [f(0, 1800), f(1, 260), f(0, 1400), f(2, 160), f(0, 1600), f(3, 300), f(0, 900)], repeat: -1 });
+        if (n < 18) s.anims.create({ key: `${npcKey}_cheer`, frames: [f(4, 90), f(5, 110), f(6, 260), f(5, 110), f(6, 220), f(7, 160), f(4, 120)], repeat: 0 });
       }
       cb(s.textures.exists(bgKey));
     };
