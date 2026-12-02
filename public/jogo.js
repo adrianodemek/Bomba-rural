@@ -2798,21 +2798,6 @@ function forge(item) {
   economy.emit("roster");
   return result;
 }
-function fusionFood(item) {
-  return economy.items.filter((o) => o.uid !== item.uid && o.slot === item.slot && o.rarity === item.rarity && o.set === item.set && !economy.equippedBy(o.uid) && !o.locked).sort((a, b) => itemPower(a) - itemPower(b))[0] || null;
-}
-function canFuseItem(item) {
-  return item.stars < BALANCE.stars.max && !!fusionFood(item);
-}
-function fuseItem(item) {
-  if (!canFuseItem(item)) return null;
-  const food = fusionFood(item);
-  economy.removeItem(food.uid);
-  item.stars += 1;
-  economy.emit("items");
-  economy.emit("roster");
-  return food;
-}
 function salvageValue(item) {
   return {
     gold: Math.round(F.salvageGold * (1 + item.ilvl * 0.1) * (1 + item.rarity) * (1 + item.plus * 0.3)),
@@ -4609,6 +4594,18 @@ Mais forte? Toque em DESAFIAR CHEFE na arena.`,
   itemFused: "+1 estrela no item!",
   salvageBtn: (g) => `Desmontar \xB7 +${g}`,
   salvageConfirm: "Toque de novo para desmontar",
+  salvageGets: "AO DESMONTAR VOC\xCA RECEBE",
+  salvageGold: (g) => `+${g} ouro`,
+  salvageOre: (m, name) => `+${m} ${name}`,
+  salvageAsk: "Desmontar",
+  salvageLocked: "Item travado: destrave para desmontar",
+  salvageConfirmTitle: "Desmontar item?",
+  salvageGetsLine: (g, m, name) => `Voc\xEA recebe +${g} ouro e +${m} ${name}`,
+  salvageWarn: "O item some para sempre.",
+  salvageWarnEquipped: (h) => `Ele est\xE1 equipado em ${h} e sai do her\xF3i. O item some para sempre.`,
+  salvageYes: "Desmontar",
+  cancel: "Cancelar",
+  salvagedTitle: "Item desmontado!",
   salvaged: (g, m, name) => `+${g} ouro, +${m} ${name}`,
   equipTab: "Equipamento",
   attrTab: "Atributos",
@@ -13805,38 +13802,33 @@ var ItemDetail = class extends Modal {
     this.setTitle = txt(s, W16 / 2, 705, "", 20, TXT.main).setOrigin(0.5);
     this.setB2 = txt(s, W16 / 2, 737, "", 18, TXT.dim).setOrigin(0.5);
     this.setB4 = txt(s, W16 / 2, 765, "", 18, TXT.dim).setOrigin(0.5);
-    this.equipped = txt(s, W16 / 2, 808, "", 19, TXT.dim).setOrigin(0.5);
-    this.chanceText = txt(s, W16 / 2, 852, "", 18, TXT.dim).setOrigin(0.5);
-    this.add([this.setTitle, this.setB2, this.setB4, this.equipped, this.chanceText]);
-    this.forgeBtn = new Button(s, W16 / 2, 912, W16 - 140, 72, "", () => this.doForge(), {
-      fontSize: 21,
-      color: COL.active,
-      border: COL.activeBorder,
-      onDisabledClick: () => scene.toast.show(this.item && this.item.plus >= BALANCE.forge.maxPlus ? STR.forgeMax : STR.forgeNoRes, 1400)
+    this.equipped = txt(s, W16 / 2, 804, "", 19, TXT.dim).setOrigin(0.5);
+    this.add([this.setTitle, this.setB2, this.setB4, this.equipped]);
+    this.salvBg = frame(s, 70, 838, W16 - 140, 104, 1182238, 0.85).setOrigin(0).setStrokeStyle(2, 8016920);
+    this.salvTitle = txt(s, W16 / 2, 862, STR.salvageGets, 16, "#e2c88a", true).setOrigin(0.5);
+    this.salvGoldIcon = s.add.image(0, 908, "coin");
+    this.salvGold = txt(s, 0, 908, "", 22, TXT.gold, true).setOrigin(0, 0.5);
+    this.salvOreIcon = s.add.image(0, 908, "ore_0");
+    this.salvOre = txt(s, 0, 908, "", 22, TXT.main, true).setOrigin(0, 0.5);
+    this.add([this.salvBg, this.salvTitle, this.salvGoldIcon, this.salvGold, this.salvOreIcon, this.salvOre]);
+    this.salvageBtn = new Button(s, W16 / 2, 996, W16 - 140, 66, STR.salvageAsk, () => this.askSalvage(), {
+      fontSize: 22,
+      color: COL.danger,
+      border: COL.dangerBorder,
+      onDisabledClick: () => scene.toast.show(STR.salvageLocked, 1800)
     });
-    this.fuseBtn = new Button(s, 205, 1010, 270, 62, STR.fuseItemBtn, () => this.doFuse(), {
-      fontSize: 21,
-      color: COL.royal,
-      border: COL.royalBorder,
-      onDisabledClick: () => scene.toast.show(this.item && this.item.stars >= BALANCE.stars.max ? STR.fuseMax : STR.fuseItemNeed, 2200)
-    });
-    this.salvageBtn = new Button(s, 515, 1010, 270, 62, "", () => this.doSalvage(), {
-      fontSize: 19,
-      color: COL.card,
-      border: COL.border,
-      onDisabledClick: () => scene.toast.show(STR.lockedMsg, 1800)
-    });
-    this.equipBtn = new Button(s, W16 / 2, 1088, W16 - 140, 60, "", () => this.doEquip(), {
+    this.equipBtn = new Button(s, W16 / 2, 1076, W16 - 140, 60, "", () => this.doEquip(), {
       fontSize: 20,
       color: COL.btn,
       border: COL.btnBorder
     });
-    this.revealAllBtn = new Button(s, W16 / 2, 1088, W16 - 140, 60, "", () => this.scene.doRevealAll(), {
+    this.revealAllBtn = new Button(s, W16 / 2, 1076, W16 - 140, 60, "", () => this.scene.doRevealAll(), {
       fontSize: 20,
       color: COL.btn,
       border: COL.btnBorder
     });
-    this.add([this.forgeBtn, this.fuseBtn, this.salvageBtn, this.equipBtn, this.revealAllBtn]);
+    this.add([this.salvageBtn, this.equipBtn, this.revealAllBtn]);
+    this.confirm = new SalvageConfirm(scene, () => this.doSalvage());
   }
   // Com quem comparar: o herói do Inventário, o dono do item ou o 1º da equipe ativa.
   compareHero(it) {
@@ -13878,16 +13870,10 @@ var ItemDetail = class extends Modal {
     this.equipHero = equipHero;
     this.fromReveal = fromReveal;
     this.headerLabel = header;
-    this.disarm();
     this.refresh();
     this.open();
     const rgb2 = Phaser.Display.Color.IntegerToRGB(RARITY_COLORS[item.rarity]);
     if (header) this.scene.cameras.main.flash(220, rgb2.r, rgb2.g, rgb2.b);
-  }
-  disarm() {
-    this.forgeArmed = false;
-    this.salvageArmed = false;
-    this.armTimer?.remove(false);
   }
   refresh() {
     const it = this.item;
@@ -13934,75 +13920,82 @@ var ItemDetail = class extends Modal {
     this.lockBtn.setLabel(it.locked ? STR.unlock : STR.lock).setColors(it.locked ? COL.active : COL.card, it.locked ? COL.activeBorder : COL.border);
     this.lockIcon.setVisible(!!it.locked);
     this.salvageBtn.setEnabled(!it.locked);
-    const cost = forgeCost(it);
-    if (cost) {
-      const chance = forgeChance(it);
-      this.chanceText.setText(STR.forgeChance(Math.round(chance * 100), Math.round(forgeBreakChance(it) * 100))).setColor(chance >= 1 ? TXT.good : TXT.bad);
-      if (!this.forgeArmed) {
-        this.forgeBtn.setLabel(STR.forgeBtn(it.plus + 1, fmt(cost.gold), cost.minerals, WORLDS[cost.world].mineral.name));
-      }
-      this.forgeBtn.setEnabled(canAffordForge(it));
-    } else {
-      this.chanceText.setText("");
-      this.forgeBtn.setLabel(STR.forgeMax).setEnabled(false);
-    }
-    this.fuseBtn.setEnabled(canFuseItem(it));
-    if (!this.salvageArmed) this.salvageBtn.setLabel(STR.salvageBtn(fmt(salvageValue(it).gold)));
+    this.refreshSalvage(it);
   }
-  arm(which, label, btn) {
-    this.disarm();
-    this[which] = true;
-    btn.setLabel(label);
-    this.armTimer = this.scene.time.delayedCall(3e3, () => {
-      this.disarm();
-      this.refresh();
-    });
-  }
-  doForge() {
-    const it = this.item;
-    const chance = forgeChance(it);
-    if (chance < 1 && !this.forgeArmed) {
-      this.arm("forgeArmed", STR.forgeConfirm(Math.round(chance * 100)), this.forgeBtn);
-      return;
-    }
-    this.disarm();
-    const r = forge(it);
-    const cam = this.scene.cameras.main;
-    if (r === "success") {
-      this.scene.toast.show(STR.forgeSuccess(it.plus), 1400);
-      cam.flash(160, 255, 220, 120);
-    } else if (r === "fail") {
-      this.scene.toast.show(STR.forgeFail, 1600);
-      cam.shake(160, 6e-3);
-    } else if (r === "broke") {
-      this.scene.toast.show(STR.forgeBroke, 2e3);
-      cam.shake(300, 0.012);
-      cam.flash(200, 200, 40, 40);
-    }
-    this.refresh();
+  // O que o desmonte rende, centralizado na caixa: [moeda] +N ouro   [minério] +N Nome
+  refreshSalvage(it) {
+    const v = salvageValue(it);
+    this.salvGold.setText(STR.salvageGold(fmt(v.gold)));
+    this.salvOre.setText(STR.salvageOre(v.minerals, WORLDS[v.world].mineral.name));
+    this.salvGoldIcon.setTexture("coin");
+    this.salvGoldIcon.setScale(40 / this.salvGoldIcon.height);
+    this.salvOreIcon.setTexture(`ore_${v.world}`).setDisplaySize(40, 40);
+    const wGold = 46 + this.salvGold.width, wOre = 46 + this.salvOre.width, gap = 36;
+    let x = W16 / 2 - (wGold + gap + wOre) / 2;
+    this.salvGoldIcon.setX(x + 20);
+    this.salvGold.setX(x + 46);
+    x += wGold + gap;
+    this.salvOreIcon.setX(x + 20);
+    this.salvOre.setX(x + 46);
   }
   doLock() {
     const locked = toggleItemLock(this.item);
     this.scene.toast.show(locked ? STR.lockedMsg : STR.unlockedMsg, 1800);
     this.refresh();
   }
-  doFuse() {
-    if (fuseItem(this.item)) {
-      this.scene.toast.show(STR.itemFused, 1400);
-      this.scene.cameras.main.flash(200, 200, 160, 255);
-      this.refresh();
-    }
+  askSalvage() {
+    const it = this.item;
+    if (!it || it.locked) return;
+    this.confirm.show(it, salvageValue(it), economy.equippedBy(it.uid));
   }
   doSalvage() {
-    if (!this.salvageArmed) {
-      this.arm("salvageArmed", STR.salvageConfirm, this.salvageBtn);
-      return;
-    }
-    this.disarm();
-    const v = salvage(this.item);
+    const it = this.item;
+    const v = it && salvage(it);
     if (!v) return;
-    this.scene.toast.show(STR.salvaged(fmt(v.gold), v.minerals, WORLDS[v.world].mineral.name), 1600);
     this.close();
+    const ui = this.scene;
+    ui.cameras.main.flash(160, 255, 200, 120);
+    ui.rewardModal.show({
+      top: { icon: itemIcon(it) },
+      ribbon: "red",
+      title: STR.salvagedTitle,
+      subtitle: itemTitle(it),
+      items: [
+        { icon: "coin", text: STR.salvageGold(fmt(v.gold)), color: TXT.gold },
+        { icon: `ore_${v.world}`, text: STR.salvageOre(v.minerals, WORLDS[v.world].mineral.name), color: TXT.main }
+      ]
+    });
+  }
+};
+var SalvageConfirm = class extends Modal {
+  constructor(scene, onYes) {
+    super(scene, 380, 0.6);
+    const s = scene;
+    const TOP7 = 420, H3 = 470;
+    this.add(frame(s, W16 / 2, TOP7 + H3 / 2, W16 - 120, H3, COL.panel).setStrokeStyle(4, COL.dangerBorder).setInteractive());
+    this.add(txt(s, W16 / 2, TOP7 + 46, STR.salvageConfirmTitle, 28, "#ff8a7a", true).setOrigin(0.5).setStroke("#12081c", 5));
+    this.icon = s.add.image(W16 / 2, TOP7 + 126, "item_ring_0").setScale(6.5);
+    this.name = txt(s, W16 / 2, TOP7 + 196, "", 22, TXT.main, true).setOrigin(0.5);
+    this.gets = txt(s, W16 / 2, TOP7 + 240, "", 20, TXT.gold, true).setOrigin(0.5);
+    this.warn = txt(s, W16 / 2, TOP7 + 280, "", 17, "#ffb070", true).setOrigin(0.5, 0).setAlign("center").setWordWrapWidth(W16 - 200);
+    this.add([this.icon, this.name, this.gets, this.warn]);
+    this.add(new Button(s, W16 / 2 - 128, TOP7 + H3 - 66, 220, 70, STR.cancel, () => this.close(), { fontSize: 22, color: COL.card, border: COL.border }));
+    this.add(new Button(s, W16 / 2 + 128, TOP7 + H3 - 66, 220, 70, STR.salvageYes, () => {
+      this.close();
+      onYes();
+    }, {
+      fontSize: 22,
+      color: COL.danger,
+      border: COL.dangerBorder
+    }));
+    this.backdrop.on("pointerup", () => this.close());
+  }
+  show(it, v, owner) {
+    this.icon.setTexture(itemIcon(it));
+    fit(this.name.setText(itemTitle(it)).setColor(RARITY_TEXT[it.rarity]), W16 - 200);
+    fit(this.gets.setText(STR.salvageGetsLine(fmt(v.gold), v.minerals, WORLDS[v.world].mineral.name)), W16 - 200);
+    this.warn.setText(owner ? STR.salvageWarnEquipped(owner.name) : STR.salvageWarn);
+    this.open();
   }
 };
 
