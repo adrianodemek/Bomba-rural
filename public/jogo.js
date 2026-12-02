@@ -6195,8 +6195,8 @@ var BX1 = 566;
 var SHOW_X = 252;
 var SHOW_TOP = 256;
 var SHOW_W = 240;
-var SHOW_FEET = SHOW_TOP + 465 * (SHOW_W / 543);
-var PORTRAIT_SCALE = 8.8;
+var SHOW_FEET = SHOW_TOP + 0.725 * 611 * (SHOW_W / 543);
+var PORTRAIT_SCALE = 7.4;
 var INFO_X = 390;
 var INFO_W = CX1 - INFO_X;
 var CT = 596;
@@ -6205,6 +6205,40 @@ var ATTR_H = 42;
 var BTN_Y = 1050;
 var ART = ["window", "stage", "name", "power", "tab", "tab_sel", "row", "plus", "btn_gold", "btn_blue", "slot", "badge"];
 var HERO_SHEET_ART = ART.map((n) => [`fs_${n}`, `assets/ui/ficha/${n}.webp`]);
+var FEET = /* @__PURE__ */ new Map();
+function feetOf(f) {
+  const key = `${f.texture.key}:${f.name}`;
+  if (FEET.has(key)) return FEET.get(key);
+  let out = { x: 0.5, y: 0.9 };
+  try {
+    const img = f.source.image;
+    const sw = f.source.width, sh = f.source.height;
+    const x0 = Math.round(f.u0 * sw), y0 = Math.round(f.v0 * sh);
+    const w = Math.round((f.u1 - f.u0) * sw), h = Math.round((f.v1 - f.v0) * sh);
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const g = c.getContext("2d");
+    g.drawImage(img, x0, y0, w, h, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h).data;
+    let bottom = -1;
+    for (let y = h - 1; y >= 0 && bottom < 0; y--) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 60) {
+      bottom = y;
+      break;
+    }
+    if (bottom > 0) {
+      const xs = [];
+      for (let y = Math.max(0, bottom - Math.round(h * 0.18)); y <= bottom; y++) {
+        for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 60) xs.push(x);
+      }
+      xs.sort((a, b) => a - b);
+      out = { x: (xs[xs.length >> 1] + 0.5) / w, y: (bottom - Math.round(h * 0.02)) / h };
+    }
+  } catch (e) {
+  }
+  FEET.set(key, out);
+  return out;
+}
 var ArtButton = class extends Phaser.GameObjects.Container {
   constructor(scene, x, y, w, h, label, onClick, { art = "btn_blue", fontSize = 20, onDisabledClick } = {}) {
     super(scene, x, y);
@@ -6423,6 +6457,17 @@ var HeroDetail = class extends Modal {
     this.add([this.levelBtn, this.teamBtn, this.fuseBtn]);
     this.teamChooser = new TeamChooser(s, (t) => this.doTeam(t));
   }
+  // Põe os pés do herói no meio do disco do pedestal. O desenho não fica no meio do quadro (arma de lado, pés
+  // mais para um canto), então mede onde estão os pés no quadro parado e desloca o retrato por isso.
+  placePortrait() {
+    const p = this.portrait;
+    const f = p.texture.get(HD_HEROES.idleFrame) || p.frame;
+    const m = feetOf(f);
+    const dw = p.displayWidth, dh = p.displayHeight;
+    p.x = SHOW_X - (m.x - p.originX) * dw;
+    p.y = SHOW_FEET - (m.y - p.originY) * dh;
+    this.glow.setPosition(SHOW_X, SHOW_FEET);
+  }
   // Botão "+" (gema azul pintada com o sinal por cima).
   plusButton(s, x, y, onClick, onDisabled, size = 40) {
     const b = new ArtButton(s, x, y, size, size, "+", onClick, { art: "plus", fontSize: size > 50 ? 30 : 24, onDisabledClick: onDisabled });
@@ -6508,6 +6553,7 @@ var HeroDetail = class extends Modal {
     this.lockBtn.setLabel(h.locked ? STR.unlock : STR.lock);
     this.lockBtn.bg.setTint(h.locked ? 16767120 : 16777215);
     setHeroPortrait(this.portrait, h);
+    this.placePortrait();
     this.glow.setFillStyle(RARITY_COLORS[h.rarity], h.rarity > 0 ? 0.45 : 0.2);
     fit(this.nameText.setText(h.name), INFO_W - 60);
     const rank = BALANCE.ranks[h.rank].name;
