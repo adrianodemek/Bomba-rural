@@ -7316,6 +7316,8 @@ var RING_Y = 338;
 var RING_D = 214;
 var RING_C = [0.4984, 0.5117];
 var STROKE2 = "#1e0a36";
+var STATS_Y = 674;
+var STATS_H = 134;
 function band2(s, key, x, y, w, h, cutL = 0.2, cutR = 0.06) {
   const t = s.textures.get(key).getSourceImage();
   const k = h / t.height;
@@ -7347,11 +7349,11 @@ var ItemDetail = class extends Modal {
     this.ringCy = RING_Y + (RING_C[1] - 0.5) * this.ring.displayHeight;
     this.icon = s.add.image(this.ringCx, this.ringCy, "item_ring_0");
     this.lockIcon = s.add.image(W4 / 2 + RING_D * 0.36, RING_Y - RING_D * 0.34, "icon_lock").setScale(3.6);
-    const rib = s.add.image(W4 / 2, 484, "ic_ribbon");
+    const rib = s.add.image(W4 / 2, 506, "ic_ribbon");
     rib.setScale(440 / rib.width);
-    this.title = txt(s, W4 / 2, 478, "", 26, "#ffffff", true).setOrigin(0.5).setStroke(STROKE2, 6);
-    this.sub = txt(s, W4 / 2, 540, "", 18, TXT.main, true).setOrigin(0.5).setStroke(STROKE2, 4);
-    this.stars = new Stars(s, W4 / 2 - 41, 568, 3);
+    this.title = txt(s, W4 / 2, 506 + (0.33 - 0.5) * rib.displayHeight, "", 24, "#ffffff", true).setOrigin(0.5).setStroke(STROKE2, 6);
+    this.sub = txt(s, W4 / 2, 566, "", 18, TXT.main, true).setOrigin(0.5).setStroke(STROKE2, 4);
+    this.stars = new Stars(s, W4 / 2 - 41, 594, 3);
     this.add([
       this.panel,
       crest,
@@ -7368,14 +7370,14 @@ var ItemDetail = class extends Modal {
       this.sub,
       this.stars
     ]);
-    this.cmpBg = frame(s, W4 / 2, 610, XW2, 50, 1182238, 0.85).setStrokeStyle(3, 16777215);
-    this.cmpArrow = s.add.triangle(X02 + 30, 610, 0, 18, 9, 0, 18, 18, 16777215);
-    this.cmpText = txt(s, W4 / 2 + 10, 600, "", 19, TXT.main, true).setOrigin(0.5);
-    this.cmpSub = txt(s, W4 / 2 + 10, 623, "", 14, TXT.dim).setOrigin(0.5);
+    this.cmpBg = frame(s, W4 / 2, 636, XW2, 50, 1182238, 0.85).setStrokeStyle(3, 16777215);
+    this.cmpArrow = s.add.triangle(X02 + 30, 636, 0, 18, 9, 0, 18, 18, 16777215);
+    this.cmpText = txt(s, W4 / 2 + 10, 626, "", 19, TXT.main, true).setOrigin(0.5);
+    this.cmpSub = txt(s, W4 / 2 + 10, 649, "", 14, TXT.dim).setOrigin(0.5);
     this.add([this.cmpBg, this.cmpArrow, this.cmpText, this.cmpSub]);
-    this.add(band2(s, "ic_stats", X02, 648, XW2, 134, 0.08, 0.08));
+    this.add(band2(s, "ic_stats", X02, STATS_Y, XW2, STATS_H, 0.08, 0.08));
     this.statLines = [0, 1, 2, 3].map((i) => {
-      const t = txt(s, W4 / 2, 674 + i * 26, "", 19, TXT.main, true).setOrigin(0.5);
+      const t = txt(s, W4 / 2, STATS_Y + 26 + i * 26, "", 19, TXT.main, true).setOrigin(0.5);
       this.add(t);
       return t;
     });
@@ -7462,7 +7464,7 @@ var ItemDetail = class extends Modal {
     const wear = canWear(it, this.equipHero);
     this.equipBtn.setVisible(!!canEquip);
     if (canEquip) {
-      this.equipBtn.setLabel(wear ? STR.equipOn(this.equipHero.name) : STR.exOnly(itemClass(it).name));
+      this.equipBtn.setLabel(wear ? STR.equip : STR.exOnly(itemClass(it).name));
       this.equipBtn.setEnabled(wear);
     }
     const left = economy.sealed.length;
@@ -7474,22 +7476,25 @@ var ItemDetail = class extends Modal {
     const rc = RARITY_COLORS[it.rarity];
     this.glow.setFillStyle(rc, it.rarity > 0 ? 0.32 : 0.14);
     this.glow2.setFillStyle(rc, it.rarity > 0 ? 0.16 : 0.06);
-    fit(this.title.setText(itemTitle(it)), 330);
+    fit(this.title.setText(itemTitle(it)), 270);
     fit(this.sub.setText(itemSubtitle(it)).setColor(RARITY_TEXT[it.rarity]), XW2 - 20);
     this.stars.setCount(it.stars);
     const lines = itemStatLines(it);
+    const n = Math.min(lines.length, this.statLines.length);
+    const top = STATS_Y + STATS_H / 2 - (n - 1) * 26 / 2;
     this.statLines.forEach((t, i) => {
       const l = lines[i];
-      t.setText(l ? l.text : "").setColor(l && l.main ? TXT.gold : TXT.main);
+      t.setText(l ? l.text : "").setColor(l && l.main ? TXT.gold : TXT.main).setY(top + i * 26);
+      fit(t, XW2 - 40);
     });
     const owner = economy.equippedBy(it.uid);
     if (it.set) {
       const set = SETS[it.set];
-      const n = owner ? setCounts(economy.gearOf(owner))[it.set] || 0 : 0;
+      const n2 = owner ? setCounts(economy.gearOf(owner))[it.set] || 0 : 0;
       const [b2, b4] = setBonusLines(it.set);
-      this.setTitle.setText(STR.setLine(set.name, n)).setColor(set.color);
-      this.setB2.setText(b2).setColor(n >= 2 ? TXT.good : TXT.dim);
-      this.setB4.setText(b4).setColor(n >= 4 ? TXT.good : TXT.dim);
+      this.setTitle.setText(STR.setLine(set.name, n2)).setColor(set.color);
+      this.setB2.setText(b2).setColor(n2 >= 2 ? TXT.good : TXT.dim);
+      this.setB4.setText(b4).setColor(n2 >= 4 ? TXT.good : TXT.dim);
       [this.setTitle, this.setB2, this.setB4].forEach((t) => fit(t, XW2 - 160));
     } else {
       [this.setTitle, this.setB2, this.setB4].forEach((t) => t.setText(""));
@@ -7506,7 +7511,7 @@ var ItemDetail = class extends Modal {
   }
   // Monta a parte de baixo de cima para baixo (sem conjunto, sobe tudo) e ajusta a altura da janela.
   layout(hasSet) {
-    let y = 794;
+    let y = STATS_Y + STATS_H + 12;
     if (hasSet) {
       this.setBg.y = y;
       [this.setTitle, this.setB2, this.setB4].forEach((t, i) => {
