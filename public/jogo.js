@@ -6030,13 +6030,28 @@ var WH = 1020;
 var X0 = 84;
 var X1 = W - 84;
 var XW = X1 - X0;
-var EQ_Y = 300;
-var LIST_Y = 466;
+var EQ_Y = 296;
+var LIST_Y = 458;
 var ROW_GAP = 8;
-var BOT_Y = 1108;
+var BOT_Y = 1052;
 var ART = ["window", "crest", "title", "equipped", "row", "row_sel", "btn_red", "prev", "next", "up", "down", "divider", "chest"];
 var ITEM_PICKER_ART = ART.map((n) => [`ep_${n}`, `assets/ui/escolher/${n}.webp`]);
 var STROKE = "#1e0a36";
+function raritySquare(s, x, y, size) {
+  const g = s.add.graphics({ x, y });
+  g.set = (r) => {
+    const c = r === null || r === void 0 ? 5917296 : RARITY_COLORS[r];
+    const h = size / 2;
+    g.clear();
+    g.fillStyle(c, 0.12).fillRoundedRect(-h - 8, -h - 8, size + 16, size + 16, 16);
+    g.fillStyle(c, 0.22).fillRoundedRect(-h - 4, -h - 4, size + 8, size + 8, 13);
+    g.fillStyle(1312800, 0.92).fillRoundedRect(-h, -h, size, size, 10);
+    g.fillStyle(c, 0.16).fillRoundedRect(-h + 3, -h + 3, size - 6, size - 6, 8);
+    g.lineStyle(3, c, 1).strokeRoundedRect(-h, -h, size, size, 10);
+    return g;
+  };
+  return g.set(null);
+}
 function band(s, key, x, y, w, h, cut = 0.22) {
   const t = s.textures.get(key).getSourceImage();
   const k = h / t.height;
@@ -6059,8 +6074,8 @@ var ItemPicker = class extends Modal {
     this.add([this.panel, crest, plate, this.title]);
     const EH = 120;
     this.eqBg = band(s, "ep_equipped", X0, EQ_Y, XW, EH, 0.24);
-    this.eqBack = rarityBack(s, X0 + 54, EQ_Y + EH / 2, 70);
-    this.eqIcon = s.add.image(X0 + 54, EQ_Y + EH / 2, "item_boots_empty").setScale(4.4);
+    this.eqBack = raritySquare(s, X0 + 73, EQ_Y + EH / 2, 84);
+    this.eqIcon = s.add.image(X0 + 73, EQ_Y + EH / 2, "item_boots_empty").setScale(4.2);
     this.eqLabel = txt(s, X0 + 138, EQ_Y + 30, "", 15, "#e2d4ff", true).setOrigin(0, 0.5);
     this.eqName = txt(s, X0 + 138, EQ_Y + 57, "", 19, TXT.main, true).setOrigin(0, 0.5).setStroke(STROKE, 4);
     this.eqStat = txt(s, X0 + 138, EQ_Y + 84, "", 15, TXT.gold, true).setOrigin(0, 0.5);
@@ -6069,18 +6084,18 @@ var ItemPicker = class extends Modal {
     const div = s.add.image(W / 2, EQ_Y + EH + 22, "ep_divider");
     div.setScale((XW - 40) / div.width);
     this.add(div);
-    const RH = 110;
+    const RH = 104;
     this.rows = [];
     for (let i = 0; i < PER_PAGE; i++) {
       const y = LIST_Y + i * (RH + ROW_GAP);
       const bg = band(s, "ep_row", X0, y, XW, RH, 0.22);
       const sel = band(s, "ep_row_sel", X0 - 4, y - 4, XW + 8, RH + 8, 0.22).setVisible(false);
-      const back = rarityBack(s, X0 + 50, y + RH / 2, 64);
-      const icon = s.add.image(X0 + 50, y + RH / 2, "item_ring_0").setScale(4.2);
-      const name = txt(s, X0 + 124, y + 27, "", 18, TXT.main, true).setOrigin(0, 0.5).setStroke(STROKE, 3);
-      const stat = txt(s, X0 + 124, y + 51, "", 15, TXT.gold, true).setOrigin(0, 0.5);
-      const badge = s.add.image(X0 + 134, y + 76, "ep_up").setDisplaySize(22, 22);
-      const extra = txt(s, X0 + 150, y + 76, "", 13, TXT.dim, true).setOrigin(0, 0.5);
+      const back = raritySquare(s, X0 + 67, y + RH / 2, 78);
+      const icon = s.add.image(X0 + 67, y + RH / 2, "item_ring_0").setScale(3.9);
+      const name = txt(s, X0 + 124, y + 26, "", 18, TXT.main, true).setOrigin(0, 0.5).setStroke(STROKE, 3);
+      const stat = txt(s, X0 + 124, y + 50, "", 15, TXT.gold, true).setOrigin(0, 0.5);
+      const badge = s.add.image(X0 + 134, y + 74, "ep_up").setDisplaySize(22, 22);
+      const extra = txt(s, X0 + 150, y + 74, "", 13, TXT.dim, true).setOrigin(0, 0.5);
       const btn = new ArtButton(s, X1 - 82, y + RH / 2, 116, 50, STR.equip, () => this.doEquip(row.item), { art: "fs_btn_gold", fontSize: 18 });
       bg.setInteractive({ useHandCursor: true }).on("pointerup", () => {
         if (row.item) {
@@ -6141,7 +6156,7 @@ var ItemPicker = class extends Modal {
     this.eqLabel.setText(STR.pickerEquipped(h.name));
     fit(this.eqLabel, XW - 260);
     this.eqIcon.setTexture(cur ? itemIcon(cur) : `item_${this.type}_empty`).setAlpha(cur ? 1 : 0.6);
-    setRarityBack(this.eqBack, cur ? cur.rarity : null);
+    this.eqBack.set(cur ? cur.rarity : null);
     fit(this.eqName.setText(cur ? itemTitle(cur) : STR.pickerNothing).setColor(cur ? RARITY_TEXT[cur.rarity] : TXT.dim), XW - 290);
     fit(this.eqStat.setText(cur ? itemStatLines(cur)[0].text : ""), XW - 270);
     this.removeBtn.setVisible(!!cur);
@@ -6156,7 +6171,7 @@ var ItemPicker = class extends Modal {
       const it = slice.shift() || null;
       r.item = it;
       [r.bg, r.icon, r.name, r.stat, r.extra, r.btn, r.badge].forEach((o) => o.setVisible(!!it));
-      setRarityBack(r.back, it ? it.rarity : null);
+      r.back.set(it ? it.rarity : null).setVisible(!!it);
       if (!it) {
         r.sel.setVisible(false);
         return;
