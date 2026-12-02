@@ -5087,6 +5087,18 @@ var STR = {
   attrCapped: "Esse atributo j\xE1 est\xE1 no m\xE1ximo",
   noPoints: "Sem pontos. Suba de n\xEDvel para ganhar 3 pontos.",
   levelUpBtn: (cost) => `Subir n\xEDvel \xB7 ${cost} ouro`,
+  upLevelBtn: (cost) => `Up Level \xB7 ${cost} ouro`,
+  awakenShort: (g, e) => `Despertar
+${g} ouro \xB7 ${e} ess.`,
+  invTab: "Invent\xE1rio",
+  fuseShort: "Fundir \u2605",
+  teamBtn: (l) => `Equipe ${l}`,
+  teamBtnNone: "Equipe",
+  teamPickTitle: "Escolher equipe",
+  teamPickNone: "Fora das equipes",
+  teamPickNoneInfo: "Fica no elenco, sem entrar em campo",
+  teamPickCount: (n, max) => `${n}/${max} her\xF3is`,
+  teamPickHere: "\u2713 Atual",
   maxLevel: "N\xEDvel m\xE1ximo",
   fuseBtn: "Fundir estrela",
   fuseNeed: "Precisa de um duplicado fora de campo (mesma raridade e papel)",
@@ -15089,6 +15101,14 @@ var GemPicker = class extends Modal {
 
 // src/ui/HeroDetail.js
 var W22 = BALANCE.screen.width;
+var PANEL_TOP = 110;
+var PANEL_H = 1e3;
+var SHOW_X = 190;
+var SHOW_Y = 372;
+var SHOW_FEET = 470;
+var PORTRAIT_SCALE = 10.5;
+var INFO_X = 350;
+var INFO_W = W22 - 350 - 70;
 var ATTR_Y = 592;
 var ATTR_H = 42;
 var PCT4 = /* @__PURE__ */ new Set(["luck", "critChance", "critDamage", "penetration", "cooldown"]);
@@ -15101,22 +15121,22 @@ var HeroDetail = class extends Modal {
     super(scene, 300);
     this.hero = null;
     const s = scene;
-    this.panel = frame(s, 40, 110, W22 - 80, 1060, COL.panel).setOrigin(0).setStrokeStyle(4, COL.border);
+    this.panel = frame(s, 40, 110, W22 - 80, PANEL_H, COL.panel).setOrigin(0).setStrokeStyle(4, COL.border);
     this.panel.setInteractive();
     this.closeBtn = new Button(s, W22 - 130, 160, 140, 56, STR.close, () => this.close(), {
       fontSize: 20,
       color: COL.card,
       border: COL.border
     });
-    this.glow = s.add.ellipse(W22 / 2, 280, 120, 26, 16777215, 0.5);
-    this.portrait = s.add.sprite(W22 / 2, 240, "hero0_down_0").setScale(4.2);
-    this.nameText = txt(s, W22 / 2, 305, "", 32, TXT.main).setOrigin(0.5);
-    this.rarityText = txt(s, W22 / 2, 342, "", 21, TXT.main).setOrigin(0.5);
-    this.roleIcon = s.add.image(0, 342, "role_attacker").setScale(3);
-    this.stars = new Stars(s, W22 / 2 - 41, 376, 3);
-    this.levelText = txt(s, W22 / 2, 408, "", 19, TXT.dim).setOrigin(0.5);
-    this.powerText = txt(s, W22 / 2, 448, "", 34, TXT.gold).setOrigin(0.5).setStroke("#12081c", 6);
-    this.passiveText = txt(s, W22 / 2, 490, "", 17, TXT.dim).setOrigin(0.5).setAlign("center").setWordWrapWidth(W22 - 140);
+    this.glow = s.add.ellipse(SHOW_X, SHOW_FEET, 200, 34, 16777215, 0.5);
+    this.portrait = s.add.sprite(SHOW_X, SHOW_Y, "hero0_down_0").setScale(PORTRAIT_SCALE);
+    this.nameText = txt(s, INFO_X, 236, "", 30, TXT.main).setOrigin(0, 0.5);
+    this.roleIcon = s.add.image(INFO_X + 14, 274, "role_attacker").setScale(3);
+    this.rarityText = txt(s, INFO_X + 34, 274, "", 19, TXT.main).setOrigin(0, 0.5);
+    this.stars = new Stars(s, INFO_X + 2, 310, 3);
+    this.levelText = txt(s, INFO_X, 334, "", 17, TXT.dim).setOrigin(0, 0).setWordWrapWidth(INFO_W);
+    this.powerText = txt(s, INFO_X, 414, "", 34, TXT.gold).setOrigin(0, 0.5).setStroke("#12081c", 6);
+    this.passiveText = txt(s, INFO_X, 462, "", 16, TXT.dim).setOrigin(0, 0.5).setWordWrapWidth(INFO_W);
     this.add([
       this.panel,
       this.closeBtn,
@@ -15131,13 +15151,13 @@ var HeroDetail = class extends Modal {
       this.passiveText
     ]);
     this.view = "attr";
-    this.lockBtn = new Button(s, W22 - 130, 232, 140, 46, STR.lock, () => {
+    this.lockBtn = new Button(s, W22 - 118, 414, 116, 44, STR.lock, () => {
       const locked = toggleHeroLock(this.hero);
       scene.toast.show(locked ? STR.lockedMsg : STR.unlockedMsg, 1800);
       this.refresh();
-    }, { fontSize: 18, color: COL.card, border: COL.border });
+    }, { fontSize: 16, color: COL.card, border: COL.border });
     this.add(this.lockBtn);
-    this.tabBtns = [["attr", STR.attrTab], ["equip", STR.equipShort], ["abil", STR.abilShort]].map(([id, label], i) => {
+    this.tabBtns = [["attr", STR.attrTab], ["equip", STR.invTab], ["abil", STR.abilShort]].map(([id, label], i) => {
       const b = new Button(s, 112 + i * 128, 160, 122, 52, label, () => this.setView(id), {
         fontSize: 18,
         color: COL.card,
@@ -15188,7 +15208,7 @@ var HeroDetail = class extends Modal {
       const bg = frame(s, x, y, cw, ch, 1182238).setOrigin(0).setStrokeStyle(3, COL.border);
       const back = rarityBack(s, x + cw / 2, y + 52, Math.min(cw, 96) - 6);
       const icon = s.add.image(x + cw / 2, y + 52, `item_${sl.type}_empty`).setScale(5);
-      const label = txt(s, x + cw / 2, y + 108, sl.name, 16, TXT.dim).setOrigin(0.5);
+      const label = fit(txt(s, x + cw / 2, y + 108, sl.name, 16, TXT.dim).setOrigin(0.5), cw - 18);
       bg.setInteractive({ useHandCursor: true });
       bg.on("pointerup", () => this.picker.show(this.hero, sl.key));
       this.add([bg, back, icon, label]);
@@ -15252,8 +15272,9 @@ var HeroDetail = class extends Modal {
       this.releaseBtn,
       ...this.abilCards.flatMap((c) => [c.bg, c.name, c.lvl, c.desc, c.next, c.plus])
     ];
-    this.levelBtn = new Button(s, W22 / 2, 1002, W22 - 160, 64, "", () => this.doLevelUp(), {
-      fontSize: 22,
+    const BY = PANEL_TOP + PANEL_H - 72;
+    this.levelBtn = new Button(s, 64 + 140, BY, 280, 68, "", () => this.doLevelUp(), {
+      fontSize: 20,
       onDisabledClick: () => {
         const h = this.hero;
         if (!h) return;
@@ -15262,28 +15283,19 @@ var HeroDetail = class extends Modal {
         else scene.toast.show(STR.notEnoughGold, 1400);
       }
     });
-    this.fuseBtn = new Button(s, W22 / 2, 1074, W22 - 160, 54, STR.fuseBtn, () => this.doFuse(), {
-      fontSize: 21,
+    this.teamBtn = new Button(s, 64 + 280 + 12 + 75, BY, 150, 68, "", () => this.teamChooser.show(this.hero), {
+      fontSize: 19,
+      color: COL.card,
+      border: COL.border
+    });
+    this.fuseBtn = new Button(s, 64 + 280 + 12 + 150 + 12 + 75, BY, 150, 68, STR.fuseShort, () => this.doFuse(), {
+      fontSize: 19,
       color: COL.royal,
       border: COL.royalBorder,
       onDisabledClick: () => scene.toast.show(this.hero && this.hero.stars >= BALANCE.stars.max ? STR.fuseMax : STR.fuseNeed, 2200)
     });
-    this.add([this.levelBtn, this.fuseBtn]);
-    this.teamBtns = [0, 1, 2, null].map((t, i) => {
-      const w = 128;
-      const x = (W22 - (4 * w + 36)) / 2 + w / 2 + i * (w + 12);
-      const b = new Button(s, x, 1136, w, 50, t === null ? STR.noTeam : `${"ABC"[t]}`, () => this.doTeam(t), {
-        fontSize: 22,
-        color: COL.card,
-        border: COL.border,
-        onDisabledClick: () => s.toast.show(STR.teamLocked(t, BALANCE.teams.unlockWorld[t] + 1), 2200)
-      });
-      if (t !== null) b.lockIcon = s.add.image(x + w / 2 - 16, 1136 - 14, "icon_lock").setScale(2.2).setVisible(false);
-      b.team = t;
-      this.add(b);
-      if (b.lockIcon) this.add(b.lockIcon);
-      return b;
-    });
+    this.add([this.levelBtn, this.teamBtn, this.fuseBtn]);
+    this.teamChooser = new TeamChooser(s, (t) => this.doTeam(t));
   }
   show(hero) {
     this.hero = hero;
@@ -15320,7 +15332,7 @@ var HeroDetail = class extends Modal {
       const it = economy.itemByUid(h.gear?.[c.slot]);
       c.icon.setTexture(it ? itemIcon(it) : `item_${c.type}_empty`);
       setRarityBack(c.back, it ? it.rarity : null);
-      c.label.setText(it ? it.plus ? `${c.name} +${it.plus}` : c.name : c.name).setColor(it ? TXT.main : TXT.dim);
+      fit(c.label.setText(it ? it.plus ? `${c.name} +${it.plus}` : c.name : c.name).setColor(it ? TXT.main : TXT.dim), 94);
       c.bg.setStrokeStyle(3, it && it.rarity > 0 ? RARITY_COLORS[it.rarity] : COL.border);
     });
     this.socketCells.forEach((c, i) => {
@@ -15353,20 +15365,21 @@ var HeroDetail = class extends Modal {
     this.lockBtn.setLabel(h.locked ? STR.unlock : STR.lock).setColors(h.locked ? COL.active : COL.card, h.locked ? COL.activeBorder : COL.border);
     setHeroPortrait(this.portrait, h);
     this.glow.setFillStyle(RARITY_COLORS[h.rarity], h.rarity > 0 ? 0.55 : 0.25);
-    fit(this.nameText.setText(h.name), W22 - 320);
+    fit(this.nameText.setText(h.name), INFO_W);
     const rank = BALANCE.ranks[h.rank].name;
     this.rarityText.setText(STR.rarityRank(RARITY_NAMES[h.rarity], ROLES2[h.role].name, rank)).setColor(RARITY_TEXT[h.rarity]);
-    this.roleIcon.setTexture(`role_${h.role}`).setX(W22 / 2 - this.rarityText.width / 2 - 22);
+    this.roleIcon.setTexture(`role_${h.role}`);
+    fit(this.rarityText, INFO_W - 34);
     this.stars.setCount(h.stars);
     const LV = BALANCE.levels;
     const mark = (Math.floor(h.level / LV.milestoneEvery) + 1) * LV.milestoneEvery;
-    fit(this.levelText.setText(STR.levelLine(
+    this.levelText.setText(STR.levelLine(
       h.level,
       levelCap(h),
       h.awaken || 0,
       mark <= LV.max ? mark : null,
       String(LV.milestoneMult).replace(".", ",")
-    )), W22 - 80);
+    ).replace(" \xB7 ", "\n"));
     this.powerText.setText(STR.powerBig(fmt(st.power)));
     this.passiveText.setText(this.passive(h, st));
     const pts = pointsAvailable(h);
@@ -15396,18 +15409,14 @@ var HeroDetail = class extends Modal {
     const cost = levelCost(h);
     if (canAwakenLevel(h)) {
       const ac = awakenCost(h);
-      this.levelBtn.setLabel(STR.awakenBtn(fmt(ac.gold), fmt(ac.essence))).setColors(COL.royal, COL.royalBorder).setEnabled(canAwaken(h));
+      this.levelBtn.setLabel(STR.awakenShort(fmt(ac.gold), fmt(ac.essence))).setColors(COL.royal, COL.royalBorder).setEnabled(canAwaken(h));
     } else {
-      this.levelBtn.setLabel(cost === null ? STR.maxLevel : STR.levelUpBtn(fmt(cost))).setColors(COL.btn, COL.btnBorder).setEnabled(cost !== null && economy.gold >= cost);
+      this.levelBtn.setLabel(cost === null ? STR.maxLevel : STR.upLevelBtn(fmt(cost))).setColors(COL.btn, COL.btnBorder).setEnabled(cost !== null && economy.gold >= cost);
     }
     this.fuseBtn.setEnabled(canFuse(h, this.onField()));
-    this.teamBtns.forEach((b) => {
-      const active = b.team === h.team;
-      b.setColors(active ? COL.btn : COL.card, active ? COL.btnBorder : COL.border);
-      const locked = b.team !== null && !economy.teamUnlocked(b.team);
-      b.setEnabled(!locked);
-      b.lockIcon?.setVisible(locked);
-    });
+    const t = h.team;
+    this.teamBtn.setLabel(t === null || t === void 0 ? STR.teamBtnNone : STR.teamBtn("ABC"[t])).setColors(t === null || t === void 0 ? COL.card : COL.active, t === null || t === void 0 ? COL.border : COL.activeBorder);
+    if (this.teamChooser.isOpen) this.teamChooser.refresh();
   }
   onPlusDisabled(id) {
     const h = this.hero;
@@ -15523,6 +15532,59 @@ var HeroDetail = class extends Modal {
       return;
     }
     this.refresh();
+  }
+};
+var TeamChooser = class extends Modal {
+  constructor(scene, onPick) {
+    super(scene, 320, 0.6);
+    const s = scene;
+    const TOP7 = 300, H3 = 620, X05 = 90, XW3 = W22 - 180;
+    this.add(frame(s, W22 / 2, TOP7 + H3 / 2, W22 - 140, H3, COL.panel).setStrokeStyle(4, COL.border).setInteractive());
+    this.title = txt(s, W22 / 2, TOP7 + 48, STR.teamPickTitle, 28, TXT.gold, true).setOrigin(0.5).setStroke("#12081c", 5);
+    this.sub = txt(s, W22 / 2, TOP7 + 86, "", 18, TXT.dim).setOrigin(0.5);
+    this.add([this.title, this.sub]);
+    this.rows = [0, 1, 2, null].map((t, i) => {
+      const y = TOP7 + 120 + i * 96;
+      const bg = frame(s, X05, y, XW3, 84, COL.card).setOrigin(0).setStrokeStyle(3, COL.border).setInteractive({ useHandCursor: true });
+      const name = txt(s, X05 + 24, y + 30, t === null ? STR.teamPickNone : STR.teamBtn("ABC"[t]), 22, TXT.main, true).setOrigin(0, 0.5);
+      const info = txt(s, X05 + 24, y + 60, "", 15, TXT.dim).setOrigin(0, 0.5);
+      const tag = txt(s, X05 + XW3 - 24, y + 42, "", 18, TXT.good, true).setOrigin(1, 0.5);
+      const lock = s.add.image(X05 + XW3 - 40, y + 42, "icon_lock");
+      lock.setScale(36 / lock.height).setVisible(false);
+      bg.on("pointerup", () => {
+        Sfx.play("click");
+        if (t !== null && !economy.teamUnlocked(t)) {
+          s.toast.show(STR.teamLocked(t, BALANCE.teams.unlockWorld[t] + 1), 2200);
+          return;
+        }
+        onPick(t);
+        this.close();
+      });
+      this.add([bg, name, info, tag, lock]);
+      return { t, bg, name, info, tag, lock };
+    });
+    this.add(new Button(s, W22 / 2, TOP7 + H3 - 54, 220, 60, STR.close, () => this.close(), { fontSize: 20, color: COL.card, border: COL.border }));
+    this.backdrop.on("pointerup", () => this.close());
+  }
+  show(hero) {
+    this.hero = hero;
+    this.refresh();
+    this.open();
+  }
+  refresh() {
+    const h = this.hero;
+    if (!h) return;
+    this.sub.setText(h.name);
+    this.rows.forEach((r) => {
+      const here = (h.team ?? null) === r.t;
+      const locked = r.t !== null && !economy.teamUnlocked(r.t);
+      r.bg.setFillStyle(here ? 3810392 : COL.card).setStrokeStyle(here ? 5 : 3, here ? COL.gold : COL.border);
+      r.name.setColor(locked ? TXT.dim : here ? TXT.gold : TXT.main);
+      r.info.setText(r.t === null ? STR.teamPickNoneInfo : locked ? STR.teamLocked(r.t, BALANCE.teams.unlockWorld[r.t] + 1) : STR.teamPickCount(economy.teamMembers(r.t).length, economy.teamSlots));
+      fit(r.info, W22 - 180 - 150);
+      r.tag.setText(here ? STR.teamPickHere : "");
+      r.lock.setVisible(locked);
+    });
   }
 };
 
