@@ -15152,17 +15152,27 @@ var Dock = class {
       c.parts.forEach((o) => o.setVisible(!!h));
       c.empty.setVisible(!h);
       if (!h) {
-        c.bg.setStrokeStyle(3, COL.border).setAlpha(0.6);
+        c.bg.setStrokeStyle(3, COL.border).setAlpha(0.6).setFillStyle(COL.card);
         return;
       }
       c.bg.setStrokeStyle(3, h.rarity > 0 ? RARITY_COLORS[h.rarity] : COL.border).setAlpha(1);
+      const s = this.scene;
       setHeroPortrait(c.portrait, h);
       const ratio = h.energy / maxEnergy(h);
       c.bar.setValue(ratio, energyColor(ratio));
       const away = team === economy.activeTeam && !this.scene.battle.field.has(h.uid) && economy.mode !== "idle";
-      c.portrait.setAlpha(away ? 0.4 : 1);
-      c.shadow.setAlpha(away ? 0.15 : 0.35);
-      c.home.setVisible(away);
+      const tired = heroAnim(h, "tired");
+      const playing = c.portrait.anims?.currentAnim?.key;
+      if (away && s.anims.exists(tired)) {
+        if (playing !== tired) c.portrait.play(tired);
+      } else if (playing === tired) {
+        c.portrait.stop();
+        setHeroPortrait(c.portrait, h);
+      }
+      c.portrait.setAlpha(1);
+      c.shadow.setAlpha(away ? 0.2 : 0.35);
+      c.home.setVisible(false);
+      c.bg.setFillStyle(away ? 4855334 : COL.card);
       c.lv.setText(STR.levelShort(h.level));
       c.atk.setText(STR.cardAtk(fmt(statsOf(h).attack)));
       fit(c.atk, c.nameW);
