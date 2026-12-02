@@ -5978,6 +5978,48 @@ var ArtButton = class extends Phaser.GameObjects.Container {
   }
 };
 
+// src/ui/visualCenter.js
+var CACHE = /* @__PURE__ */ new Map();
+function visualBox(frame2) {
+  const key = `${frame2.texture.key}:${frame2.name}`;
+  if (CACHE.has(key)) return CACHE.get(key);
+  let out = { cx: 0.5, cy: 0.5, w: 1, h: 1 };
+  try {
+    const src = frame2.source;
+    const x0 = Math.round(frame2.u0 * src.width), y0 = Math.round(frame2.v0 * src.height);
+    const w = Math.round((frame2.u1 - frame2.u0) * src.width), h = Math.round((frame2.v1 - frame2.v0) * src.height);
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const g = c.getContext("2d");
+    g.drawImage(src.image, x0, y0, w, h, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h).data;
+    let minX = w, minY = h, maxX = -1, maxY = -1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (d[(y * w + x) * 4 + 3] > 40) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX >= 0) out = { cx: (minX + maxX + 1) / 2 / w, cy: (minY + maxY + 1) / 2 / h, w: (maxX - minX + 1) / w, h: (maxY - minY + 1) / h };
+  } catch (e) {
+  }
+  CACHE.set(key, out);
+  return out;
+}
+function centerArt(img, x, y, size) {
+  const b = visualBox(img.frame);
+  const k = size / Math.max(b.w * img.frame.width, b.h * img.frame.height);
+  img.setScale(k);
+  img.x = x - (b.cx - img.originX) * img.displayWidth;
+  img.y = y - (b.cy - img.originY) * img.displayHeight;
+  return img;
+}
+
 // src/ui/itemText.js
 var PCT3 = /* @__PURE__ */ new Set(["luck", "critChance", "critDamage", "penetration", "cooldown"]);
 function attrText(attr, v) {
@@ -6100,7 +6142,7 @@ var ItemPicker = class extends Modal {
           this.doEquip(row.item);
         }
       });
-      const row = { bg, sel, back, icon, name, stat, badge, extra, btn, item: null };
+      const row = { bg, sel, back, icon, name, stat, badge, extra, btn, item: null, cx: X0 + 67, cy: y + RH / 2 };
       this.add([bg, sel, back, icon, name, stat, badge, extra, btn]);
       this.rows.push(row);
     }
@@ -6152,7 +6194,7 @@ var ItemPicker = class extends Modal {
     const cur = economy.itemByUid(h.gear[this.slot]);
     this.eqLabel.setText(STR.pickerEquipped(h.name));
     fit(this.eqLabel, XW - 260);
-    this.eqIcon.setTexture(cur ? itemIcon(cur) : `item_${this.type}_empty`).setAlpha(cur ? 1 : 0.6);
+    centerArt(this.eqIcon.setTexture(cur ? itemIcon(cur) : `item_${this.type}_empty`).setAlpha(cur ? 1 : 0.6), X0 + 73, EQ_Y + 66, 60);
     this.eqBack.set(cur ? cur.rarity : null);
     fit(this.eqName.setText(cur ? itemTitle(cur) : STR.pickerNothing).setColor(cur ? RARITY_TEXT[cur.rarity] : TXT.dim), XW - 290);
     fit(this.eqStat.setText(cur ? itemStatLines(cur)[0].text : ""), XW - 270);
@@ -6173,7 +6215,7 @@ var ItemPicker = class extends Modal {
         r.sel.setVisible(false);
         return;
       }
-      r.icon.setTexture(itemIcon(it));
+      centerArt(r.icon.setTexture(itemIcon(it)), r.cx, r.cy, 54);
       fit(r.name.setText(`${itemTitle(it)}${it.stars ? " " + "\u2605".repeat(it.stars) : ""}`), XW - 270).setColor(RARITY_TEXT[it.rarity]);
       fit(r.stat.setText(itemStatLines(it)[0].text), XW - 270);
       const owner = economy.equippedBy(it.uid);
@@ -6807,18 +6849,18 @@ var TeamChooser = class extends Modal {
   constructor(scene, onPick) {
     super(scene, 320, 0.6);
     const s = scene;
-    const TOP7 = 300, H3 = 620, X06 = 90, XW4 = W3 - 180;
+    const TOP7 = 300, H3 = 620, X07 = 90, XW5 = W3 - 180;
     this.add(frame(s, W3 / 2, TOP7 + H3 / 2, W3 - 140, H3, COL.panel).setStrokeStyle(4, COL.border).setInteractive());
     this.title = txt(s, W3 / 2, TOP7 + 48, STR.teamPickTitle, 28, TXT.gold, true).setOrigin(0.5).setStroke("#12081c", 5);
     this.sub = txt(s, W3 / 2, TOP7 + 86, "", 18, TXT.dim).setOrigin(0.5);
     this.add([this.title, this.sub]);
     this.rows = [0, 1, 2, null].map((t, i) => {
       const y = TOP7 + 120 + i * 96;
-      const bg = frame(s, X06, y, XW4, 84, COL.card).setOrigin(0).setStrokeStyle(3, COL.border).setInteractive({ useHandCursor: true });
-      const name = txt(s, X06 + 24, y + 30, t === null ? STR.teamPickNone : STR.teamBtn("ABC"[t]), 22, TXT.main, true).setOrigin(0, 0.5);
-      const info = txt(s, X06 + 24, y + 60, "", 15, TXT.dim).setOrigin(0, 0.5);
-      const tag = txt(s, X06 + XW4 - 24, y + 42, "", 18, TXT.good, true).setOrigin(1, 0.5);
-      const lock = s.add.image(X06 + XW4 - 40, y + 42, "icon_lock");
+      const bg = frame(s, X07, y, XW5, 84, COL.card).setOrigin(0).setStrokeStyle(3, COL.border).setInteractive({ useHandCursor: true });
+      const name = txt(s, X07 + 24, y + 30, t === null ? STR.teamPickNone : STR.teamBtn("ABC"[t]), 22, TXT.main, true).setOrigin(0, 0.5);
+      const info = txt(s, X07 + 24, y + 60, "", 15, TXT.dim).setOrigin(0, 0.5);
+      const tag = txt(s, X07 + XW5 - 24, y + 42, "", 18, TXT.good, true).setOrigin(1, 0.5);
+      const lock = s.add.image(X07 + XW5 - 40, y + 42, "icon_lock");
       lock.setScale(36 / lock.height).setVisible(false);
       bg.on("pointerup", () => {
         Sfx.play("click");
@@ -6856,146 +6898,6 @@ var TeamChooser = class extends Modal {
     });
   }
 };
-
-// src/scenes/PreloadScene.js
-var PreloadScene = class extends Phaser.Scene {
-  constructor() {
-    super("Preload");
-  }
-  preload() {
-    const W32 = this.scale.width, H3 = this.scale.height;
-    const bw = Math.round(W32 * 0.6), bh = Math.round(H3 * 0.012);
-    const x = (W32 - bw) / 2, y = Math.round(H3 * 0.55);
-    const title = this.add.text(W32 / 2, y - bh * 4, "Bomba Rural", { fontFamily: '"Imperial Title", Georgia, serif', fontSize: `${Math.round(W32 * 0.075)}px`, color: "#ffd86a" }).setOrigin(0.5).setStroke("#3a1a04", Math.round(W32 * 0.01));
-    const back = this.add.rectangle(x, y, bw, bh, 1182238).setOrigin(0, 0.5).setStrokeStyle(Math.max(2, bh * 0.2), 8016920);
-    const fill = this.add.rectangle(x + 2, y, 0, bh - 4, 15775792).setOrigin(0, 0.5);
-    this.load.on("progress", (v) => {
-      fill.width = Math.max(0, (bw - 4) * v);
-    });
-    this.load.once("complete", () => {
-      title.destroy();
-      back.destroy();
-      fill.destroy();
-    });
-    for (const a of ASSET_MANIFEST) {
-      if (a.file) this.load.image(a.key, `assets/${a.file}`);
-    }
-    loadHd(this, economy.arenaScene, economy.heroes);
-    loadIcons(this, economy.items);
-    this.load.image("bag_icon", "assets/ui/bag/icon.png");
-    for (const [k, f] of [...HERO_SHEET_ART, ...ITEM_PICKER_ART]) this.load.image(k, f);
-    this.load.on("loaderror", (file) => console.warn("Arte n\xE3o encontrada, usando a gerada:", file.key));
-  }
-  create() {
-    for (const [k] of [...HERO_SHEET_ART, ...ITEM_PICKER_ART]) if (this.textures.exists(k)) this.textures.get(k).setFilter(Phaser.Textures.FilterMode.LINEAR);
-    setupHd(this);
-    generateAllTextures(this);
-    setupIcons(this);
-    createAnimations(this);
-    for (const [key, alt] of [["bag_icon", "ui_chest"], ["essence", "star"], ["icon_ranking", "icon_trophy"], ["icon_clan", "icon_trophy"]]) {
-      if (this.textures.exists(key) || !this.textures.exists(alt)) continue;
-      const src = this.textures.get(alt).getSourceImage();
-      if (src instanceof HTMLCanvasElement) this.textures.addCanvas(key, src);
-      else this.textures.addImage(key, src);
-    }
-    if (this.textures.exists("bag_icon")) this.textures.get("bag_icon").setFilter(Phaser.Textures.FilterMode.LINEAR);
-    this.scene.start("Battle");
-  }
-};
-
-// src/systems/Goals.js
-function todayKey() {
-  const d = /* @__PURE__ */ new Date();
-  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-}
-function msToReset() {
-  const d = /* @__PURE__ */ new Date();
-  const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
-  return next - d;
-}
-function eligible(m) {
-  if (m.needs === "items") return economy.items.length + economy.sealed.length > 0;
-  if (m.needs === "abyss") return economy.endlessUnlocked();
-  return true;
-}
-function ensureDaily() {
-  if (economy.daily.day === todayKey() && economy.daily.missions.length) return;
-  const pool = MISSIONS.filter(eligible);
-  const picks = [];
-  while (picks.length < BALANCE.daily.count && pool.length) {
-    picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
-  }
-  economy.daily = {
-    day: todayKey(),
-    missions: picks.map((m) => ({ id: m.id, base: economy.getStat(m.stat), claimed: false })),
-    bonusClaimed: false,
-    colossusTries: 0,
-    abyssEssence: 0
-  };
-}
-function missionView(i) {
-  const m = economy.daily.missions[i];
-  if (!m) return null;
-  const def = MISSIONS.find((x) => x.id === m.id);
-  const progress = Math.min(def.target, Math.max(0, economy.getStat(def.stat) - m.base));
-  return { def, progress, target: def.target, done: progress >= def.target, claimed: m.claimed };
-}
-function claimMission(i) {
-  const v = missionView(i);
-  if (!v || !v.done || v.claimed) return false;
-  economy.daily.missions[i].claimed = true;
-  economy.addCrystals(BALANCE.daily.rewardCrystals);
-  economy.addKeys(BALANCE.daily.rewardKeys);
-  addPassXp(passXp("mission"));
-  return true;
-}
-function bonusReady() {
-  const ms = economy.daily.missions;
-  return ms.length > 0 && ms.every((m) => m.claimed) && !economy.daily.bonusClaimed;
-}
-function claimBonus() {
-  if (!bonusReady()) return false;
-  economy.daily.bonusClaimed = true;
-  economy.addCages(BALANCE.daily.bonusCages);
-  economy.addEssence(BALANCE.daily.bonusEssence);
-  addPassXp(passXp("bonus"));
-  return true;
-}
-function achView(a) {
-  const tier = economy.achClaimed[a.id] || 0;
-  const done = tier >= a.tiers.length;
-  const target = a.tiers[Math.min(tier, a.tiers.length - 1)];
-  const value = economy.getStat(a.stat);
-  return { tier, max: a.tiers.length, target, value, done, claimable: !done && value >= target, reward: ACH_REWARD[Math.min(tier, 4)] };
-}
-function claimAch(a) {
-  const v = achView(a);
-  if (!v.claimable) return 0;
-  economy.achClaimed[a.id] = v.tier + 1;
-  economy.addCrystals(v.reward);
-  return v.reward;
-}
-function claimableCount() {
-  let n = 0;
-  economy.daily.missions.forEach((_, i) => {
-    const v = missionView(i);
-    if (v.done && !v.claimed) n += 1;
-  });
-  if (bonusReady()) n += 1;
-  for (const a of ACHIEVEMENTS) if (achView(a).claimable) n += 1;
-  if (economy.starSlotNext()?.ready) n += 1;
-  return n;
-}
-function abyssEssenceLeft() {
-  ensureDaily();
-  return Math.max(0, (BALANCE.endless.essenceDailyCap ?? Infinity) - (economy.daily.abyssEssence || 0));
-}
-function grantAbyssEssence(n) {
-  const g = Math.max(0, Math.min(n, abyssEssenceLeft()));
-  economy.daily.abyssEssence = (economy.daily.abyssEssence || 0) + g;
-  if (g) economy.addEssence(g);
-  return g;
-}
 
 // src/systems/Gacha.js
 function pick2(arr) {
@@ -7182,7 +7084,7 @@ function cellState(track, i) {
   if (!reached) return "locked";
   return p.elite ? "ready" : "elite";
 }
-function claimableCount2() {
+function claimableCount() {
   let n = 0;
   for (let i = 0; i < SP().levels; i++) {
     if (cellState("free", i) === "ready") n++;
@@ -7274,6 +7176,483 @@ function merge(list) {
   }
   return out;
 }
+
+// src/systems/Goals.js
+function todayKey() {
+  const d = /* @__PURE__ */ new Date();
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+function msToReset() {
+  const d = /* @__PURE__ */ new Date();
+  const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+  return next - d;
+}
+function eligible(m) {
+  if (m.needs === "items") return economy.items.length + economy.sealed.length > 0;
+  if (m.needs === "abyss") return economy.endlessUnlocked();
+  return true;
+}
+function ensureDaily() {
+  if (economy.daily.day === todayKey() && economy.daily.missions.length) return;
+  const pool = MISSIONS.filter(eligible);
+  const picks = [];
+  while (picks.length < BALANCE.daily.count && pool.length) {
+    picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  }
+  economy.daily = {
+    day: todayKey(),
+    missions: picks.map((m) => ({ id: m.id, base: economy.getStat(m.stat), claimed: false })),
+    bonusClaimed: false,
+    colossusTries: 0,
+    abyssEssence: 0
+  };
+}
+function missionView(i) {
+  const m = economy.daily.missions[i];
+  if (!m) return null;
+  const def = MISSIONS.find((x) => x.id === m.id);
+  const progress = Math.min(def.target, Math.max(0, economy.getStat(def.stat) - m.base));
+  return { def, progress, target: def.target, done: progress >= def.target, claimed: m.claimed };
+}
+function claimMission(i) {
+  const v = missionView(i);
+  if (!v || !v.done || v.claimed) return false;
+  economy.daily.missions[i].claimed = true;
+  economy.addCrystals(BALANCE.daily.rewardCrystals);
+  economy.addKeys(BALANCE.daily.rewardKeys);
+  addPassXp(passXp("mission"));
+  return true;
+}
+function bonusReady() {
+  const ms = economy.daily.missions;
+  return ms.length > 0 && ms.every((m) => m.claimed) && !economy.daily.bonusClaimed;
+}
+function claimBonus() {
+  if (!bonusReady()) return false;
+  economy.daily.bonusClaimed = true;
+  economy.addCages(BALANCE.daily.bonusCages);
+  economy.addEssence(BALANCE.daily.bonusEssence);
+  addPassXp(passXp("bonus"));
+  return true;
+}
+function achView(a) {
+  const tier = economy.achClaimed[a.id] || 0;
+  const done = tier >= a.tiers.length;
+  const target = a.tiers[Math.min(tier, a.tiers.length - 1)];
+  const value = economy.getStat(a.stat);
+  return { tier, max: a.tiers.length, target, value, done, claimable: !done && value >= target, reward: ACH_REWARD[Math.min(tier, 4)] };
+}
+function claimAch(a) {
+  const v = achView(a);
+  if (!v.claimable) return 0;
+  economy.achClaimed[a.id] = v.tier + 1;
+  economy.addCrystals(v.reward);
+  return v.reward;
+}
+function claimableCount2() {
+  let n = 0;
+  economy.daily.missions.forEach((_, i) => {
+    const v = missionView(i);
+    if (v.done && !v.claimed) n += 1;
+  });
+  if (bonusReady()) n += 1;
+  for (const a of ACHIEVEMENTS) if (achView(a).claimable) n += 1;
+  if (economy.starSlotNext()?.ready) n += 1;
+  return n;
+}
+function abyssEssenceLeft() {
+  ensureDaily();
+  return Math.max(0, (BALANCE.endless.essenceDailyCap ?? Infinity) - (economy.daily.abyssEssence || 0));
+}
+function grantAbyssEssence(n) {
+  const g = Math.max(0, Math.min(n, abyssEssenceLeft()));
+  economy.daily.abyssEssence = (economy.daily.abyssEssence || 0) + g;
+  if (g) economy.addEssence(g);
+  return g;
+}
+
+// src/systems/Premium.js
+var P2 = () => BALANCE.premium;
+var DAY = 864e5;
+function premiumActive(now = Date.now()) {
+  return (economy.premium?.until || 0) > now;
+}
+function premiumDaysLeft(now = Date.now()) {
+  return premiumActive(now) ? Math.ceil((economy.premium.until - now) / DAY) : 0;
+}
+var premiumOfflineHours = () => premiumActive() ? P2().offlineHours : 0;
+var premiumRecoveryBonus = () => premiumActive() ? P2().recoveryBonus : 0;
+var expeditionSlots = () => BALANCE.expeditions.slots + (premiumActive() ? P2().expeditionSlots : 0);
+var canOpenAllChests = () => premiumActive();
+function buyPass() {
+  if (!P2().testMode) return false;
+  const now = Date.now();
+  economy.premium.until = Math.max(now, economy.premium.until || 0) + P2().days * DAY;
+  economy.premium.bought = (economy.premium.bought || 0) + 1;
+  economy.emit("premium");
+  economy.emit("currency");
+  return true;
+}
+function premiumDailyAvailable() {
+  return premiumActive() && economy.premium.lastDaily !== todayKey();
+}
+function claimPremiumDaily() {
+  if (!premiumDailyAvailable()) return 0;
+  economy.premium.lastDaily = todayKey();
+  economy.addCrystals(P2().dailyCrystals);
+  return P2().dailyCrystals;
+}
+
+// src/ui/ItemDetail.js
+var W4 = BALANCE.screen.width;
+var ART3 = ["window", "crest", "ring", "ribbon", "stats", "set", "tray", "lock", "unlock", "confirm", "warn"];
+var ITEM_CARD_ART = ART3.map((n) => [`ic_${n}`, `assets/ui/item/${n}.webp`]);
+var WTOP2 = 110;
+var WH2 = 1080;
+var X02 = 84;
+var X12 = W4 - 84;
+var XW2 = X12 - X02;
+var RING_Y = 338;
+var RING_D = 214;
+var RING_C = [0.4984, 0.5117];
+var STROKE2 = "#1e0a36";
+function band2(s, key, x, y, w, h, cutL = 0.2, cutR = 0.06) {
+  const t = s.textures.get(key).getSourceImage();
+  const k = h / t.height;
+  return s.add.nineslice(x, y, key, null, w / k, t.height, t.width * cutL, t.width * cutR, 0, 0).setOrigin(0).setScale(k);
+}
+function cornerWindow(s, key, x, y, w, h, corner = 100, k = 0.8) {
+  return s.add.nineslice(x, y, key, null, w / k, h / k, corner, corner, corner, corner).setOrigin(0).setScale(k);
+}
+var ItemDetail = class extends Modal {
+  constructor(scene) {
+    super(scene, 350);
+    const s = scene;
+    this.item = null;
+    this.panel = cornerWindow(s, "ic_window", 40, WTOP2, W4 - 80, WH2).setInteractive();
+    const crest = s.add.image(W4 / 2, WTOP2 + 4, "ic_crest").setOrigin(0.5, 0.7);
+    crest.setScale(250 / crest.width);
+    this.header = txt(s, X02 + 16, 204, "", 24, TXT.gold, true).setOrigin(0, 0.5).setStroke(STROKE2, 5);
+    this.lockBtn = s.add.image(X12 - 160, 204, "ic_lock").setDisplaySize(54, 54).setInteractive({ useHandCursor: true });
+    this.lockBtn.on("pointerup", () => {
+      Sfx.play("click");
+      this.doLock();
+    });
+    this.closeBtn = new ArtButton(s, X12 - 64, 204, 116, 52, STR.close, () => this.close(), { art: "fs_btn_blue", fontSize: 18 });
+    this.glow = s.add.circle(W4 / 2, RING_Y, RING_D * 0.56, 16777215, 0.2);
+    this.glow2 = s.add.circle(W4 / 2, RING_Y, RING_D * 0.68, 16777215, 0.1);
+    this.ring = s.add.image(W4 / 2, RING_Y, "ic_ring");
+    this.ring.setScale(RING_D / this.ring.width);
+    this.ringCx = W4 / 2 + (RING_C[0] - 0.5) * this.ring.displayWidth;
+    this.ringCy = RING_Y + (RING_C[1] - 0.5) * this.ring.displayHeight;
+    this.icon = s.add.image(this.ringCx, this.ringCy, "item_ring_0");
+    this.lockIcon = s.add.image(W4 / 2 + RING_D * 0.36, RING_Y - RING_D * 0.34, "icon_lock").setScale(3.6);
+    const rib = s.add.image(W4 / 2, 484, "ic_ribbon");
+    rib.setScale(440 / rib.width);
+    this.title = txt(s, W4 / 2, 478, "", 26, "#ffffff", true).setOrigin(0.5).setStroke(STROKE2, 6);
+    this.sub = txt(s, W4 / 2, 540, "", 18, TXT.main, true).setOrigin(0.5).setStroke(STROKE2, 4);
+    this.stars = new Stars(s, W4 / 2 - 41, 568, 3);
+    this.add([
+      this.panel,
+      crest,
+      this.header,
+      this.lockBtn,
+      this.closeBtn,
+      this.glow2,
+      this.glow,
+      this.ring,
+      this.icon,
+      this.lockIcon,
+      rib,
+      this.title,
+      this.sub,
+      this.stars
+    ]);
+    this.cmpBg = frame(s, W4 / 2, 610, XW2, 50, 1182238, 0.85).setStrokeStyle(3, 16777215);
+    this.cmpArrow = s.add.triangle(X02 + 30, 610, 0, 18, 9, 0, 18, 18, 16777215);
+    this.cmpText = txt(s, W4 / 2 + 10, 600, "", 19, TXT.main, true).setOrigin(0.5);
+    this.cmpSub = txt(s, W4 / 2 + 10, 623, "", 14, TXT.dim).setOrigin(0.5);
+    this.add([this.cmpBg, this.cmpArrow, this.cmpText, this.cmpSub]);
+    this.add(band2(s, "ic_stats", X02, 648, XW2, 134, 0.08, 0.08));
+    this.statLines = [0, 1, 2, 3].map((i) => {
+      const t = txt(s, W4 / 2, 674 + i * 26, "", 19, TXT.main, true).setOrigin(0.5);
+      this.add(t);
+      return t;
+    });
+    this.setBg = band2(s, "ic_set", X02, 794, XW2, 112, 0.25, 0.06);
+    this.setTitle = txt(s, X02 + 142, 818, "", 18, TXT.main, true).setOrigin(0, 0.5);
+    this.setB2 = txt(s, X02 + 142, 846, "", 15, TXT.dim).setOrigin(0, 0.5);
+    this.setB4 = txt(s, X02 + 142, 870, "", 15, TXT.dim).setOrigin(0, 0.5);
+    this.equipped = txt(s, W4 / 2, 914, "", 16, "#e2d4ff").setOrigin(0.5);
+    this.add([this.setBg, this.setTitle, this.setB2, this.setB4, this.equipped]);
+    this.salvBg = band2(s, "ic_tray", X02, 938, XW2, 92, 0.27, 0.06);
+    this.salvTitle = txt(s, X02 + 116 + (XW2 - 116) / 2, 960, STR.salvageGets, 14, "#e2c88a", true).setOrigin(0.5);
+    this.salvGoldIcon = s.add.image(0, 996, "coin");
+    this.salvGold = txt(s, 0, 996, "", 20, TXT.gold, true).setOrigin(0, 0.5);
+    this.salvOreIcon = s.add.image(0, 996, "ore_0");
+    this.salvOre = txt(s, 0, 996, "", 20, TXT.main, true).setOrigin(0, 0.5);
+    this.add([this.salvBg, this.salvTitle, this.salvGoldIcon, this.salvGold, this.salvOreIcon, this.salvOre]);
+    const BY = 1086;
+    this.salvageBtn = new ArtButton(s, W4 / 2, BY, 260, 60, STR.salvageAsk, () => this.askSalvage(), {
+      art: "ep_btn_red",
+      fontSize: 20,
+      onDisabledClick: () => scene.toast.show(STR.salvageLocked, 1800)
+    });
+    this.equipBtn = new ArtButton(s, W4 / 2 - 124, BY, 236, 60, "", () => this.doEquip(), { art: "fs_btn_gold", fontSize: 17 });
+    this.revealAllBtn = new ArtButton(s, W4 / 2 - 124, BY, 236, 60, "", () => this.scene.doRevealAll(), { art: "fs_btn_gold", fontSize: 17 });
+    this.add([this.salvageBtn, this.equipBtn, this.revealAllBtn]);
+    this.BY = BY;
+    this.confirm = new SalvageConfirm(scene, () => this.doSalvage());
+  }
+  // Com quem comparar: o herói do Inventário, o dono do item ou o 1º da equipe ativa.
+  compareHero(it) {
+    if (this.equipHero) return this.equipHero;
+    const inv = this.scene.panels?.inventory;
+    if (inv?.isOpen) return inv.hero();
+    return economy.equippedBy(it.uid) || economy.teamMembers(economy.activeTeam)[0] || economy.heroes[0] || null;
+  }
+  refreshCompare(it) {
+    const h = this.compareHero(it);
+    const c = compareToEquipped(it, h);
+    const show = !!c;
+    [this.cmpBg, this.cmpArrow, this.cmpText, this.cmpSub].forEach((o) => o.setVisible(show));
+    if (!show) return;
+    const tint = CMP_TINT[c.verdict];
+    this.cmpBg.setStrokeStyle(3, tint);
+    this.cmpText.setText(cmpLong(c)).setColor(cmpColor(c));
+    fit(this.cmpText, XW2 - 80);
+    const up = c.verdict === "better" || c.verdict === "empty";
+    const down = c.verdict === "worse";
+    this.cmpArrow.setVisible(up || down).setFillStyle(tint).setAngle(down ? 180 : 0);
+    const sub = c.current ? STR.cmpVs(c.hero.name, itemTitle(c.current)) : STR.cmpFor(c.hero.name);
+    fit(this.cmpSub.setText(sub), XW2 - 80);
+  }
+  // Equipar no herói escolhido no Inventário (no espaço certo; anel vai no espaço livre).
+  doEquip() {
+    const h = this.equipHero;
+    const it = this.item;
+    if (!h || !it) return;
+    const slots = GEAR_SLOTS.filter((g) => g.type === it.slot);
+    const key = (slots.find((g) => !h.gear?.[g.key]) || slots[0])?.key;
+    if (!key) return;
+    economy.equip(h, it, key);
+    this.scene.toast.show(STR.equippedNow(h.name), 1400);
+    this.close();
+  }
+  show(item, header = "", { equipHero = null, fromReveal = false } = {}) {
+    this.item = item;
+    this.equipHero = equipHero;
+    this.fromReveal = fromReveal;
+    this.headerLabel = header;
+    this.refresh();
+    this.open();
+    const rgb2 = Phaser.Display.Color.IntegerToRGB(RARITY_COLORS[item.rarity]);
+    if (header) this.scene.cameras.main.flash(220, rgb2.r, rgb2.g, rgb2.b);
+  }
+  refresh() {
+    const it = this.item;
+    if (!it || !economy.itemByUid(it.uid)) {
+      if (this.isOpen) this.close();
+      return;
+    }
+    this.header.setText(this.headerLabel || "");
+    this.refreshCompare(it);
+    const owner0 = economy.equippedBy(it.uid);
+    const canEquip = this.equipHero && (!owner0 || owner0.uid !== this.equipHero.uid);
+    const wear = canWear(it, this.equipHero);
+    this.equipBtn.setVisible(!!canEquip);
+    if (canEquip) {
+      this.equipBtn.setLabel(wear ? STR.equipOn(this.equipHero.name) : STR.exOnly(itemClass(it).name));
+      this.equipBtn.setEnabled(wear);
+    }
+    const left = economy.sealed.length;
+    const showAll = this.fromReveal && !canEquip && left > 0 && premiumActive();
+    this.revealAllBtn.setVisible(showAll);
+    if (showAll) this.revealAllBtn.setLabel(STR.revealAllBtn(left));
+    this.icon.setTexture(itemIcon(it));
+    centerArt(this.icon, this.ringCx, this.ringCy, RING_D * 0.46);
+    const rc = RARITY_COLORS[it.rarity];
+    this.glow.setFillStyle(rc, it.rarity > 0 ? 0.32 : 0.14);
+    this.glow2.setFillStyle(rc, it.rarity > 0 ? 0.16 : 0.06);
+    fit(this.title.setText(itemTitle(it)), 330);
+    fit(this.sub.setText(itemSubtitle(it)).setColor(RARITY_TEXT[it.rarity]), XW2 - 20);
+    this.stars.setCount(it.stars);
+    const lines = itemStatLines(it);
+    this.statLines.forEach((t, i) => {
+      const l = lines[i];
+      t.setText(l ? l.text : "").setColor(l && l.main ? TXT.gold : TXT.main);
+    });
+    const owner = economy.equippedBy(it.uid);
+    if (it.set) {
+      const set = SETS[it.set];
+      const n = owner ? setCounts(economy.gearOf(owner))[it.set] || 0 : 0;
+      const [b2, b4] = setBonusLines(it.set);
+      this.setTitle.setText(STR.setLine(set.name, n)).setColor(set.color);
+      this.setB2.setText(b2).setColor(n >= 2 ? TXT.good : TXT.dim);
+      this.setB4.setText(b4).setColor(n >= 4 ? TXT.good : TXT.dim);
+      [this.setTitle, this.setB2, this.setB4].forEach((t) => fit(t, XW2 - 160));
+    } else {
+      [this.setTitle, this.setB2, this.setB4].forEach((t) => t.setText(""));
+    }
+    this.setBg.setVisible(!!it.set);
+    this.layout(!!it.set);
+    fit(this.equipped.setText(`${owner ? STR.equippedOn(owner.name) : STR.notEquipped} \xB7 ${it.tradable === false ? STR.notTradable : STR.tradable}`), XW2 - 10);
+    this.lockBtn.setTexture(it.locked ? "ic_lock" : "ic_unlock").setDisplaySize(54, 54);
+    this.lockIcon.setVisible(!!it.locked);
+    this.salvageBtn.setEnabled(!it.locked);
+    const pair = this.equipBtn.visible || this.revealAllBtn.visible;
+    this.salvageBtn.setX(pair ? W4 / 2 + 124 : W4 / 2);
+    this.refreshSalvage(it);
+  }
+  // Monta a parte de baixo de cima para baixo (sem conjunto, sobe tudo) e ajusta a altura da janela.
+  layout(hasSet) {
+    let y = 794;
+    if (hasSet) {
+      this.setBg.y = y;
+      [this.setTitle, this.setB2, this.setB4].forEach((t, i) => {
+        t.y = y + 28 + i * 27;
+      });
+      y += 124;
+    }
+    this.equipped.y = y + 14;
+    y += 40;
+    this.salvBg.y = y;
+    this.salvTitle.y = y + 24;
+    [this.salvGoldIcon, this.salvGold, this.salvOreIcon, this.salvOre].forEach((o) => {
+      o.y = y + 60;
+    });
+    y += 92 + 50;
+    [this.salvageBtn, this.equipBtn, this.revealAllBtn].forEach((b) => {
+      b.y = y;
+    });
+    const bottom = y + 30 + 76;
+    this.panel.setSize(this.panel.width, (bottom - WTOP2) / this.panel.scaleY);
+  }
+  // O que o desmonte rende, centralizado na caixa: [moeda] +N ouro   [minério] +N Nome
+  refreshSalvage(it) {
+    const v = salvageValue(it);
+    this.salvGold.setText(STR.salvageGold(fmt(v.gold)));
+    this.salvOre.setText(STR.salvageOre(v.minerals, WORLDS[v.world].mineral.name));
+    this.salvGoldIcon.setTexture("coin");
+    this.salvGoldIcon.setScale(40 / this.salvGoldIcon.height);
+    this.salvOreIcon.setTexture(`ore_${v.world}`).setDisplaySize(40, 40);
+    const wGold = 46 + this.salvGold.width, wOre = 46 + this.salvOre.width, gap = 30;
+    let x = X02 + 116 + (XW2 - 116) / 2 - (wGold + gap + wOre) / 2;
+    this.salvGoldIcon.setX(x + 20);
+    this.salvGold.setX(x + 46);
+    x += wGold + gap;
+    this.salvOreIcon.setX(x + 20);
+    this.salvOre.setX(x + 46);
+  }
+  doLock() {
+    const locked = toggleItemLock(this.item);
+    this.scene.toast.show(locked ? STR.lockedMsg : STR.unlockedMsg, 1800);
+    this.refresh();
+  }
+  askSalvage() {
+    const it = this.item;
+    if (!it || it.locked) return;
+    this.confirm.show(it, salvageValue(it), economy.equippedBy(it.uid));
+  }
+  doSalvage() {
+    const it = this.item;
+    const v = it && salvage(it);
+    if (!v) return;
+    this.close();
+    const ui = this.scene;
+    ui.cameras.main.flash(160, 255, 200, 120);
+    ui.rewardModal.show({
+      top: { icon: itemIcon(it) },
+      ribbon: "red",
+      title: STR.salvagedTitle,
+      subtitle: itemTitle(it),
+      items: [
+        { icon: "coin", text: STR.salvageGold(fmt(v.gold)), color: TXT.gold },
+        { icon: `ore_${v.world}`, text: STR.salvageOre(v.minerals, WORLDS[v.world].mineral.name), color: TXT.main }
+      ]
+    });
+  }
+};
+var SalvageConfirm = class extends Modal {
+  constructor(scene, onYes) {
+    super(scene, 380, 0.6);
+    const s = scene;
+    const TOP7 = 380, H3 = 520, CX02 = 70;
+    this.add(cornerWindow(s, "ic_confirm", CX02, TOP7, W4 - CX02 * 2, H3, 90, 0.8).setInteractive());
+    const warn = s.add.image(W4 / 2, TOP7 + 84, "ic_warn");
+    warn.setScale(84 / warn.width);
+    this.add(warn);
+    this.add(txt(s, W4 / 2, TOP7 + 160, STR.salvageConfirmTitle, 28, "#ff9a8a", true).setOrigin(0.5).setStroke(STROKE2, 6));
+    this.icon = s.add.image(W4 / 2 - 120, TOP7 + 222, "item_ring_0");
+    this.name = txt(s, W4 / 2 - 80, TOP7 + 222, "", 21, TXT.main, true).setOrigin(0, 0.5).setStroke(STROKE2, 4);
+    this.gets = txt(s, W4 / 2, TOP7 + 276, "", 18, TXT.gold, true).setOrigin(0.5);
+    this.warn = txt(s, W4 / 2, TOP7 + 306, "", 16, "#ffb070", true).setOrigin(0.5, 0).setAlign("center").setWordWrapWidth(W4 - 220);
+    this.add([this.icon, this.name, this.gets, this.warn]);
+    this.add(new ArtButton(s, W4 / 2 - 112, TOP7 + H3 - 110, 200, 60, STR.cancel, () => this.close(), { art: "fs_btn_blue", fontSize: 20 }));
+    this.add(new ArtButton(s, W4 / 2 + 112, TOP7 + H3 - 110, 200, 60, STR.salvageYes, () => {
+      this.close();
+      onYes();
+    }, { art: "ep_btn_red", fontSize: 20 }));
+    this.backdrop.on("pointerup", () => this.close());
+  }
+  show(it, v, owner) {
+    this.icon.setTexture(itemIcon(it));
+    fit(this.name.setText(itemTitle(it)).setColor(RARITY_TEXT[it.rarity]), 300);
+    const total = 64 + 14 + this.name.displayWidth;
+    const x0 = W4 / 2 - total / 2;
+    centerArt(this.icon, x0 + 32, this.name.y, 60);
+    this.name.setX(x0 + 78);
+    fit(this.gets.setText(STR.salvageGetsLine(fmt(v.gold), v.minerals, WORLDS[v.world].mineral.name)), W4 - 220);
+    this.warn.setText(owner ? STR.salvageWarnEquipped(owner.name) : STR.salvageWarn);
+    this.open();
+  }
+};
+
+// src/scenes/PreloadScene.js
+var PreloadScene = class extends Phaser.Scene {
+  constructor() {
+    super("Preload");
+  }
+  preload() {
+    const W32 = this.scale.width, H3 = this.scale.height;
+    const bw = Math.round(W32 * 0.6), bh = Math.round(H3 * 0.012);
+    const x = (W32 - bw) / 2, y = Math.round(H3 * 0.55);
+    const title = this.add.text(W32 / 2, y - bh * 4, "Bomba Rural", { fontFamily: '"Imperial Title", Georgia, serif', fontSize: `${Math.round(W32 * 0.075)}px`, color: "#ffd86a" }).setOrigin(0.5).setStroke("#3a1a04", Math.round(W32 * 0.01));
+    const back = this.add.rectangle(x, y, bw, bh, 1182238).setOrigin(0, 0.5).setStrokeStyle(Math.max(2, bh * 0.2), 8016920);
+    const fill = this.add.rectangle(x + 2, y, 0, bh - 4, 15775792).setOrigin(0, 0.5);
+    this.load.on("progress", (v) => {
+      fill.width = Math.max(0, (bw - 4) * v);
+    });
+    this.load.once("complete", () => {
+      title.destroy();
+      back.destroy();
+      fill.destroy();
+    });
+    for (const a of ASSET_MANIFEST) {
+      if (a.file) this.load.image(a.key, `assets/${a.file}`);
+    }
+    loadHd(this, economy.arenaScene, economy.heroes);
+    loadIcons(this, economy.items);
+    this.load.image("bag_icon", "assets/ui/bag/icon.png");
+    for (const [k, f] of [...HERO_SHEET_ART, ...ITEM_PICKER_ART, ...ITEM_CARD_ART]) this.load.image(k, f);
+    this.load.on("loaderror", (file) => console.warn("Arte n\xE3o encontrada, usando a gerada:", file.key));
+  }
+  create() {
+    for (const [k] of [...HERO_SHEET_ART, ...ITEM_PICKER_ART, ...ITEM_CARD_ART]) if (this.textures.exists(k)) this.textures.get(k).setFilter(Phaser.Textures.FilterMode.LINEAR);
+    setupHd(this);
+    generateAllTextures(this);
+    setupIcons(this);
+    createAnimations(this);
+    for (const [key, alt] of [["bag_icon", "ui_chest"], ["essence", "star"], ["icon_ranking", "icon_trophy"], ["icon_clan", "icon_trophy"]]) {
+      if (this.textures.exists(key) || !this.textures.exists(alt)) continue;
+      const src = this.textures.get(alt).getSourceImage();
+      if (src instanceof HTMLCanvasElement) this.textures.addCanvas(key, src);
+      else this.textures.addImage(key, src);
+    }
+    if (this.textures.exists("bag_icon")) this.textures.get("bag_icon").setFilter(Phaser.Textures.FilterMode.LINEAR);
+    this.scene.start("Battle");
+  }
+};
 
 // src/systems/MythShards.js
 var M = BALANCE.mythShards;
@@ -8298,38 +8677,6 @@ var SaveSystem = {
     window.addEventListener("pagehide", () => this.save(economy2));
   }
 };
-
-// src/systems/Premium.js
-var P2 = () => BALANCE.premium;
-var DAY = 864e5;
-function premiumActive(now = Date.now()) {
-  return (economy.premium?.until || 0) > now;
-}
-function premiumDaysLeft(now = Date.now()) {
-  return premiumActive(now) ? Math.ceil((economy.premium.until - now) / DAY) : 0;
-}
-var premiumOfflineHours = () => premiumActive() ? P2().offlineHours : 0;
-var premiumRecoveryBonus = () => premiumActive() ? P2().recoveryBonus : 0;
-var expeditionSlots = () => BALANCE.expeditions.slots + (premiumActive() ? P2().expeditionSlots : 0);
-var canOpenAllChests = () => premiumActive();
-function buyPass() {
-  if (!P2().testMode) return false;
-  const now = Date.now();
-  economy.premium.until = Math.max(now, economy.premium.until || 0) + P2().days * DAY;
-  economy.premium.bought = (economy.premium.bought || 0) + 1;
-  economy.emit("premium");
-  economy.emit("currency");
-  return true;
-}
-function premiumDailyAvailable() {
-  return premiumActive() && economy.premium.lastDaily !== todayKey();
-}
-function claimPremiumDaily() {
-  if (!premiumDailyAvailable()) return 0;
-  economy.premium.lastDaily = todayKey();
-  economy.addCrystals(P2().dailyCrystals);
-  return P2().dailyCrystals;
-}
 
 // src/systems/Energy.js
 function maxEnergy(hero) {
@@ -9752,7 +10099,7 @@ var Panel = class extends Phaser.GameObjects.Container {
 };
 
 // src/ui/MapPanel.js
-var W4 = BALANCE.screen.width;
+var W5 = BALANCE.screen.width;
 var CARD_Y = 145;
 var CARD_H = 116;
 var NODE_R = 30;
@@ -9779,7 +10126,7 @@ var MapPanel = class extends Panel {
   buildWorldsView(s, onOpenChest) {
     const v = this.worldsView;
     const bw = 126;
-    const x0 = (W4 - (5 * bw + 4 * 6)) / 2 + bw / 2;
+    const x0 = (W5 - (5 * bw + 4 * 6)) / 2 + bw / 2;
     this.diffBtns = DIFFICULTY_SHORT.map((name, d) => {
       const b = new Button(s, x0 + d * (bw + 6), 100, bw, 56, name, () => this.pickDiff(d), {
         fontSize: 19,
@@ -9792,7 +10139,7 @@ var MapPanel = class extends Panel {
     });
     this.worldCards = WORLDS.map((wd, w) => {
       const y = CARD_Y + w * (CARD_H + 10);
-      const bg = card(s, 24, y, W4 - 48, CARD_H);
+      const bg = card(s, 24, y, W5 - 48, CARD_H);
       const ore = s.add.image(74, y + 46, `ore_${w}`).setScale(5);
       const oreCount = txt(s, 74, y + 92, "", 16, TXT.dim).setOrigin(0.5);
       const name = txt(s, 124, y + 28, wd.name, 24, TXT.main).setOrigin(0, 0.5);
@@ -9809,7 +10156,7 @@ var MapPanel = class extends Panel {
       return { bg, ore, oreCount, name, prog, bar, status, lock, play };
     });
     const by = 790;
-    v.add(card(s, 24, by, W4 - 48, 126, COL.gold));
+    v.add(card(s, 24, by, W5 - 48, 126, COL.gold));
     v.add(s.add.image(66, by + 34, "ui_chest").setScale(3));
     this.chestText = txt(s, 100, by + 34, "", 22, TXT.main).setOrigin(0, 0.5);
     this.openBtn = new Button(s, 190, by + 88, 300, 52, STR.openChest, onOpenChest, {
@@ -9883,7 +10230,7 @@ var MapPanel = class extends Panel {
       this.nodes.push(node);
     }
     s.tweens.add({ targets: this.nodes.map((n) => n.ring), scale: 1.12, duration: 600, yoyo: true, repeat: -1 });
-    this.stageFooter = txt(s, W4 / 2, 790, "", 20, TXT.dim).setOrigin(0.5);
+    this.stageFooter = txt(s, W5 / 2, 790, "", 20, TXT.dim).setOrigin(0.5);
     this.stageOre = s.add.image(0, 790, "ore_0").setScale(3);
     v.add([this.stageFooter, this.stageOre]);
   }
@@ -10004,7 +10351,7 @@ var MapPanel = class extends Panel {
       n.stars.forEach((img, k) => img.setVisible(cleared2).setTexture(k < st ? "star" : "star_empty"));
     });
     this.stageFooter.setText(`${WORLDS[w].mineral.name}: ${fmt(economy.minerals[w])}`);
-    this.stageOre.setTexture(`ore_${w}`).setX(W4 / 2 - this.stageFooter.width / 2 - 24);
+    this.stageOre.setTexture(`ore_${w}`).setX(W5 / 2 - this.stageFooter.width / 2 - 24);
   }
 };
 
@@ -10012,7 +10359,7 @@ var MapPanel = class extends Panel {
 var SW = BALANCE.screen.width;
 var MAX_ROWS = 6;
 var WIN_W = 600;
-var X02 = (SW - WIN_W) / 2;
+var X03 = (SW - WIN_W) / 2;
 var CX = SW / 2;
 var MID = 640;
 var ICON_ZONE = 250;
@@ -10070,11 +10417,11 @@ var RewardModal = class extends Modal {
     super(scene, 450, 0.8);
     const s = scene;
     ensureTextures(s);
-    this.bg = s.add.image(X02, 0, "rw_bg").setOrigin(0);
+    this.bg = s.add.image(X03, 0, "rw_bg").setOrigin(0);
     this.rays = s.add.image(CX, 0, "rw_rays").setDisplaySize(980, 980).setAlpha(0.9);
     this.maskG = s.make.graphics({ x: 0, y: BALANCE.layout.modalDY || 0 }, false);
     this.rays.setMask(this.maskG.createGeometryMask());
-    this.win = frame(s, X02, 0, WIN_W, 400, null).setOrigin(0).setStrokeStyle(4, COL.gold);
+    this.win = frame(s, X03, 0, WIN_W, 400, null).setOrigin(0).setStrokeStyle(4, COL.gold);
     this.win.setInteractive();
     this.add([this.bg, this.rays, this.win]);
     this.glow = s.add.circle(CX, 0, 110, 16765024, 0.22);
@@ -10098,17 +10445,17 @@ var RewardModal = class extends Modal {
     this.add([this.ribbon, this.title, this.subtitle]);
     this.rows = [];
     for (let i = 0; i < MAX_ROWS; i++) {
-      const bg = frame(s, X02 + 30, 0, WIN_W - 60, ROW_H2, 2364220).setOrigin(0).setStrokeStyle(3, 8016920);
-      const icon = s.add.image(X02 + 66, 0, "coin");
-      const label = txt(s, X02 + 104, 0, "", 27, TXT.main, true).setOrigin(0, 0.5);
-      const note = txt(s, X02 + WIN_W - 48, 0, "", 16, TXT.dim).setOrigin(1, 0.5);
+      const bg = frame(s, X03 + 30, 0, WIN_W - 60, ROW_H2, 2364220).setOrigin(0).setStrokeStyle(3, 8016920);
+      const icon = s.add.image(X03 + 66, 0, "coin");
+      const label = txt(s, X03 + 104, 0, "", 27, TXT.main, true).setOrigin(0, 0.5);
+      const note = txt(s, X03 + WIN_W - 48, 0, "", 16, TXT.dim).setOrigin(1, 0.5);
       this.add([bg, icon, label, note]);
       this.rows.push({ bg, icon, label, note });
     }
-    this.tipBg = frame(s, X02 + 30, 0, WIN_W - 60, 70, 3810320).setOrigin(0).setStrokeStyle(3, 16767082);
-    this.tipIcon = s.add.image(X02 + 66, 0, "icon_premium");
-    this.tipText = txt(s, X02 + 102, 0, "", 17, TXT.gold, true).setOrigin(0, 0.5).setWordWrapWidth(WIN_W - 170);
-    this.tipArrow = txt(s, X02 + WIN_W - 50, 0, "\u203A", 30, TXT.gold, true).setOrigin(0.5);
+    this.tipBg = frame(s, X03 + 30, 0, WIN_W - 60, 70, 3810320).setOrigin(0).setStrokeStyle(3, 16767082);
+    this.tipIcon = s.add.image(X03 + 66, 0, "icon_premium");
+    this.tipText = txt(s, X03 + 102, 0, "", 17, TXT.gold, true).setOrigin(0, 0.5).setWordWrapWidth(WIN_W - 170);
+    this.tipArrow = txt(s, X03 + WIN_W - 50, 0, "\u203A", 30, TXT.gold, true).setOrigin(0.5);
     this.tipBg.setInteractive({ useHandCursor: true }).on("pointerup", () => {
       const t = this.tip;
       if (!t?.onTap) return;
@@ -10165,10 +10512,10 @@ var RewardModal = class extends Modal {
     const tipH = tip ? tipBox + 14 : 0;
     const H3 = ICON_ZONE + 86 + subH + rowsH + tipH + 132;
     const y0 = Math.max(16, MID - H3 / 2);
-    this.bg.setPosition(X02, y0).setDisplaySize(WIN_W, H3);
-    this.win.setPosition(X02, y0);
+    this.bg.setPosition(X03, y0).setDisplaySize(WIN_W, H3);
+    this.win.setPosition(X03, y0);
     this.win.resize(WIN_W, H3);
-    this.maskG.clear().fillStyle(16777215).fillRect(X02 + 4, y0 + 4, WIN_W - 8, H3 - 8);
+    this.maskG.clear().fillStyle(16777215).fillRect(X03 + 4, y0 + 4, WIN_W - 8, H3 - 8);
     const iy = y0 + 136;
     this.rays.setY(iy);
     this.glow.setY(iy);
@@ -10423,7 +10770,7 @@ var COLS = 5;
 var ROWS = 4;
 var CELL = 120;
 var GAP = 12;
-var STROKE2 = "#12081c";
+var STROKE3 = "#12081c";
 var BagDrawer = class extends Phaser.GameObjects.Container {
   // w, h: área do painel. top: onde a gaveta começa.
   constructor(scene, w, h, top) {
@@ -10439,7 +10786,7 @@ var BagDrawer = class extends Phaser.GameObjects.Container {
     const sh = h - top;
     const bg = frame(scene, 8, 0, w - 16, sh + 20, COL.panel).setOrigin(0).setStrokeStyle(5, COL.gold).setInteractive();
     const handle = scene.add.rectangle(w / 2, 14, 90, 8, 13145642).setOrigin(0.5);
-    this.title = scene.add.text(32, 50, "", { fontFamily: TITLE_FONT, fontSize: fs(30), color: TXT.gold }).setOrigin(0, 0.5).setStroke(STROKE2, 6);
+    this.title = scene.add.text(32, 50, "", { fontFamily: TITLE_FONT, fontSize: fs(30), color: TXT.gold }).setOrigin(0, 0.5).setStroke(STROKE3, 6);
     this.closeBtn = new Button(scene, w - 92, 50, 140, 56, STR.close, () => this.hide(), { fontSize: 20, color: COL.card, border: COL.border });
     this.sheet.add([bg, handle, this.title, this.closeBtn]);
     this.tabBtns = [];
@@ -10451,9 +10798,9 @@ var BagDrawer = class extends Phaser.GameObjects.Container {
       const back = rarityBack(scene, x + CELL / 2, y + CELL / 2, CELL - 12);
       const icon = scene.add.image(x + CELL / 2, y + CELL / 2 - 4, "item_ring_0").setDisplaySize(84, 84);
       const hero = scene.add.sprite(x + CELL / 2, y + CELL / 2 + 2, "hero0_down_0").setScale(2.2).setVisible(false);
-      const tl = txt(scene, x + 10, y + 16, "", 16, TXT.main, true).setOrigin(0, 0.5).setStroke(STROKE2, 4);
-      const tr = txt(scene, x + CELL - 10, y + 16, "", 15, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE2, 4);
-      const bottom = txt(scene, x + CELL / 2, y + CELL - 15, "", 14, TXT.main, true).setOrigin(0.5).setStroke(STROKE2, 4);
+      const tl = txt(scene, x + 10, y + 16, "", 16, TXT.main, true).setOrigin(0, 0.5).setStroke(STROKE3, 4);
+      const tr = txt(scene, x + CELL - 10, y + 16, "", 15, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE3, 4);
+      const bottom = txt(scene, x + CELL / 2, y + CELL - 15, "", 14, TXT.main, true).setOrigin(0.5).setStroke(STROKE3, 4);
       const dim = scene.add.rectangle(x + 3, y + 3, CELL - 6, CELL - 6, 656914, 0.62).setOrigin(0);
       const check = scene.add.circle(x + CELL - 16, y + CELL - 18, 13, 6279242).setStrokeStyle(3, 797192);
       const checkT = txt(scene, x + CELL - 16, y + CELL - 19, "\u2713", 16, "#0c2a08", true).setOrigin(0.5);
@@ -10583,10 +10930,10 @@ var BagDrawer = class extends Phaser.GameObjects.Container {
 };
 
 // src/ui/RitualPanel.js
-var W5 = BALANCE.screen.width;
+var W6 = BALANCE.screen.width;
 var TOP = 84;
 var ROOM_H = 560;
-var STROKE3 = "#12081c";
+var STROKE4 = "#12081c";
 var GREEN = "#8fe07a";
 var RED = "#ff7a6a";
 var A3 = BALANCE.altar;
@@ -10595,7 +10942,7 @@ var CARD_H2 = 190;
 var COST_Y = CARD_Y2 + CARD_H2 + 34;
 var BTN_Y2 = COST_Y + 86;
 var SUB_Y = BTN_Y2 + 104;
-var bigText = (s, x, y, str, size, color) => s.add.text(x, y, str, { fontFamily: TITLE_FONT, fontSize: fs(size), color }).setOrigin(0.5).setStroke(STROKE3, Math.max(5, Math.round(size / 5)));
+var bigText = (s, x, y, str, size, color) => s.add.text(x, y, str, { fontFamily: TITLE_FONT, fontSize: fs(size), color }).setOrigin(0.5).setStroke(STROKE4, Math.max(5, Math.round(size / 5)));
 var hex = (c) => `#${c.toString(16).padStart(6, "0")}`;
 function fadeKey(scene) {
   const key = "ritual_fade";
@@ -10621,17 +10968,17 @@ var RitualPanel = class extends Panel {
     this.onCombined = onCombined;
     this.busy = false;
     const s = scene;
-    this.tintBg = s.add.rectangle(0, TOP, W5, this.h - TOP, 1969970).setOrigin(0);
+    this.tintBg = s.add.rectangle(0, TOP, W6, this.h - TOP, 1969970).setOrigin(0);
     this.add(this.tintBg);
     this.room = new RoomView(s, 0, TOP);
     this.add(this.room);
     this.paintBg = s.add.image(0, TOP, "__WHITE").setOrigin(0).setVisible(false);
     this.npc = s.add.sprite(0, 0, "__WHITE").setOrigin(0.5, 1).setVisible(false);
     this.add([this.paintBg, this.npc]);
-    this.fade = s.add.image(W5 / 2, TOP + ROOM_H - 160, fadeKey(s)).setOrigin(0.5, 0).setDisplaySize(W5 + 4, 162).setTint(1969970);
+    this.fade = s.add.image(W6 / 2, TOP + ROOM_H - 160, fadeKey(s)).setOrigin(0.5, 0).setDisplaySize(W6 + 4, 162).setTint(1969970);
     this.add(this.fade);
     this.cards = { forja: [], gemas: [], camara: [] };
-    this.roomName = txt(s, 22, TOP + 26, "", 20, TXT.gold, true).setOrigin(0, 0.5).setStroke(STROKE3, 6);
+    this.roomName = txt(s, 22, TOP + 26, "", 20, TXT.gold, true).setOrigin(0, 0.5).setStroke(STROKE4, 6);
     this.add(this.roomName);
     this.roomBtns = ["forja", "gemas", "camara"].map((id, i) => {
       const b = new Button(s, 236 + i * 118, 44, 112, 52, STR.ritualRooms[id], () => {
@@ -10658,9 +11005,9 @@ var RitualPanel = class extends Panel {
     this.buildGems(s);
     this.buildAltar(s);
     this.add(this.sparks);
-    this.stamp = bigText(s, W5 / 2, 300, "", 58, "#ffe27a").setVisible(false);
+    this.stamp = bigText(s, W6 / 2, 300, "", 58, "#ffe27a").setVisible(false);
     this.add(this.stamp);
-    this.bag = new BagDrawer(s, W5, this.h, 330);
+    this.bag = new BagDrawer(s, W6, this.h, 330);
     this.add(this.bag);
     this.onOpen = () => {
       this.bag.setVisible(false);
@@ -10739,7 +11086,7 @@ var RitualPanel = class extends Panel {
   }
   // Cartão escuro com borda na cor da sala.
   box(s, v, y, h) {
-    const c = card(s, 24, y, W5 - 48, h, COL.gold, 1182238);
+    const c = card(s, 24, y, W6 - 48, h, COL.gold, 1182238);
     v.add(c);
     const room = Object.keys(this.views).find((k) => this.views[k] === v);
     if (room) this.cards[room].push(c);
@@ -10822,11 +11169,11 @@ var RitualPanel = class extends Panel {
     this.paintBg.setVisible(painted);
     this.npc.setVisible(false);
     if (painted) {
-      this.paintBg.setTexture(`ritual_${view}`).setDisplaySize(W5, ROOM_H);
+      this.paintBg.setTexture(`ritual_${view}`).setDisplaySize(W6, ROOM_H);
       const npcKey = `ritual_${view}_npc`;
       if (art.npcSheet && this.scene.textures.exists(npcKey)) {
         const sc = 1 / art.npcSheet.res;
-        this.npc.setTexture(npcKey, 0).setScale(sc).setPosition(art.npc[0] * W5, TOP + art.npc[1] * ROOM_H).setVisible(true);
+        this.npc.setTexture(npcKey, 0).setScale(sc).setPosition(art.npc[0] * W6, TOP + art.npc[1] * ROOM_H).setVisible(true);
         this.npc.play(`${npcKey}_idle`, true);
         if (this.breath) this.breath.stop();
         this.npc.npcScale = sc;
@@ -10834,12 +11181,12 @@ var RitualPanel = class extends Panel {
       }
     } else if (this.room.setRoom(view)) {
       const k = ROOM_H / 360;
-      this.room.setScale(k).setX((W5 - 672 * k) / 2);
+      this.room.setScale(k).setX((W6 - 672 * k) / 2);
     }
     if (view === "gemas") {
       const yi = painted && art.gemIn ? TOP + art.gemIn * ROOM_H : 250;
       const yo = painted && art.gemOut ? TOP + art.gemOut * ROOM_H : 452;
-      const gx = painted && art.gemX ? art.gemX * W5 : W5 / 2;
+      const gx = painted && art.gemX ? art.gemX * W6 : W6 / 2;
       const gap = painted && art.gemGap ? art.gemGap : 146;
       const k = painted && art.gemSize ? art.gemSize / 124 : 1;
       this.gIn.forEach((sl, i) => {
@@ -10857,7 +11204,7 @@ var RitualPanel = class extends Panel {
       this.gHint.setY(painted ? TOP + ROOM_H - 30 : 566);
     }
     if (view === "camara") {
-      this.aCenter = painted ? { x: art.stage[0] * W5, y: TOP + art.stage[1] * ROOM_H } : { x: W5 / 2, y: 368 };
+      this.aCenter = painted ? { x: art.stage[0] * W6, y: TOP + art.stage[1] * ROOM_H } : { x: W6 / 2, y: 368 };
       this.aR = painted && art.ring ? art.ring : 168;
       [this.aRing, this.aRing2].forEach((r) => r.setVisible(!painted).setPosition(this.aCenter.x, this.aCenter.y));
       this.aBeam.setPosition(this.aCenter.x, this.aCenter.y - 200);
@@ -10867,7 +11214,7 @@ var RitualPanel = class extends Panel {
       this.aHint.setY(painted ? TOP + ROOM_H - 24 : 600);
     }
     if (view === "forja") {
-      const sx = painted ? art.stage[0] * W5 : W5 / 2;
+      const sx = painted ? art.stage[0] * W6 : W6 / 2;
       const sy = painted ? TOP + art.stage[1] * ROOM_H : 370;
       const k = painted && art.slot ? art.slot / 200 : 1;
       this.fSlot.c.setPosition(sx, sy).setScale(k);
@@ -10892,7 +11239,7 @@ var RitualPanel = class extends Panel {
   // Custo com o que você tem: ícone + "1,2K" / "12 / 340 Pirita" (vermelho se falta).
   costChip(s, v, x, y) {
     const icon = s.add.image(x, y, "coin").setDisplaySize(38, 38);
-    const t = txt(s, x + 26, y, "", 22, TXT.main, true).setOrigin(0, 0.5).setStroke(STROKE3, 4);
+    const t = txt(s, x + 26, y, "", 22, TXT.main, true).setOrigin(0, 0.5).setStroke(STROKE4, 4);
     v.add([icon, t]);
     return {
       t,
@@ -10915,7 +11262,7 @@ var RitualPanel = class extends Panel {
     s.tweens.add({ targets: t, scale: 1, duration: 260, ease: "Back.easeOut" });
     s.tweens.add({ targets: t, alpha: 0, y: y - 50, delay: 1150, duration: 380, onComplete: () => t.setVisible(false) });
     if (good) {
-      const ring = s.add.circle(W5 / 2, y + 60, 30, 16769658, 0).setStrokeStyle(8, 16769658, 0.9);
+      const ring = s.add.circle(W6 / 2, y + 60, 30, 16769658, 0).setStrokeStyle(8, 16769658, 0.9);
       this.add(ring);
       s.tweens.add({ targets: ring, scale: 6, alpha: 0, duration: 560, ease: "Cubic.easeOut", onComplete: () => ring.destroy() });
     }
@@ -10947,9 +11294,9 @@ var RitualPanel = class extends Panel {
     const v = this.views.forja = s.add.container(0, 0);
     this.add(v);
     this.sel = null;
-    this.fSlot = this.slot(s, v, W5 / 2, 370, 200, () => this.openForgeBag());
-    this.fName = txt(s, W5 / 2, 506, "", 22, TXT.main, true).setOrigin(0.5).setStroke(STROKE3, 6);
-    this.fHint = txt(s, W5 / 2, 506, STR.ritualTapSlot, 20, "#ffe27a", true).setOrigin(0.5).setStroke(STROKE3, 6);
+    this.fSlot = this.slot(s, v, W6 / 2, 370, 200, () => this.openForgeBag());
+    this.fName = txt(s, W6 / 2, 506, "", 22, TXT.main, true).setOrigin(0.5).setStroke(STROKE4, 6);
+    this.fHint = txt(s, W6 / 2, 506, STR.ritualTapSlot, 20, "#ffe27a", true).setOrigin(0.5).setStroke(STROKE4, 6);
     v.add([this.fName, this.fHint]);
     s.tweens.add({ targets: this.fHint, alpha: 0.45, duration: 800, yoyo: true, repeat: -1 });
     this.box(s, v, CARD_Y2, CARD_H2);
@@ -10959,7 +11306,7 @@ var RitualPanel = class extends Panel {
     this.fStep = bigText(s, 214, CARD_Y2 + 46, "", 32, "#ffe27a").setOrigin(0, 0.5);
     this.fStat = txt(s, 214, CARD_Y2 + 92, "", 19, TXT.main, true).setOrigin(0, 0.5);
     this.fRisk = txt(s, 214, CARD_Y2 + 134, "", 17, TXT.dim, true).setOrigin(0, 0.5);
-    this.fInfo = new Button(s, W5 - 74, CARD_Y2 + 44, 64, 52, "\u24D8", () => {
+    this.fInfo = new Button(s, W6 - 74, CARD_Y2 + 44, 64, 52, "\u24D8", () => {
       const it = this.selected();
       if (it) this.onItem(it);
     }, {
@@ -10967,18 +11314,18 @@ var RitualPanel = class extends Panel {
       color: COL.card,
       border: COL.border
     });
-    this.fEmpty = txt(s, W5 / 2, CARD_Y2 + CARD_H2 / 2, STR.forgeEmptyBag, 20, TXT.dim).setOrigin(0.5).setAlign("center").setWordWrapWidth(W5 - 120);
+    this.fEmpty = txt(s, W6 / 2, CARD_Y2 + CARD_H2 / 2, STR.forgeEmptyBag, 20, TXT.dim).setOrigin(0.5).setAlign("center").setWordWrapWidth(W6 - 120);
     v.add([this.gauge, this.gaugePct, this.gaugeLbl, this.fStep, this.fStat, this.fRisk, this.fInfo, this.fEmpty]);
     this.fGold = this.costChip(s, v, 120, COST_Y);
     this.fOre = this.costChip(s, v, 380, COST_Y);
-    this.forgeBtn = new Button(s, W5 / 2, BTN_Y2, W5 - 100, 100, "", () => this.doForge(), {
+    this.forgeBtn = new Button(s, W6 / 2, BTN_Y2, W6 - 100, 100, "", () => this.doForge(), {
       fontSize: 32,
       onDisabledClick: () => {
         const it = this.selected();
         s.toast.show(!it ? STR.ritualTapSlot : it.plus >= BALANCE.forge.maxPlus ? STR.forgeMax : STR.forgeNoRes, 1600);
       }
     });
-    this.fBagBtn = new Button(s, W5 / 2, SUB_Y, 360, 70, STR.ritualOpenBag, () => this.openForgeBag(), { fontSize: 22, color: COL.card, border: COL.border });
+    this.fBagBtn = new Button(s, W6 / 2, SUB_Y, 360, 70, STR.ritualOpenBag, () => this.openForgeBag(), { fontSize: 22, color: COL.card, border: COL.border });
     v.add([this.forgeBtn, this.fBagBtn]);
   }
   openForgeBag() {
@@ -11083,7 +11430,7 @@ var RitualPanel = class extends Panel {
       this.forgeBtn.setLabel(STR.forgeBtnIdle).setEnabled(false);
       return;
     }
-    fit(this.fName.setText(itemTitle(it)).setColor(RARITY_TEXT[it.rarity]), W5 - 80);
+    fit(this.fName.setText(itemTitle(it)).setColor(RARITY_TEXT[it.rarity]), W6 - 80);
     if (it.plus >= BALANCE.forge.maxPlus) {
       this.drawGauge(1);
       this.gaugePct.setText("MAX");
@@ -11103,16 +11450,16 @@ var RitualPanel = class extends Panel {
     const main = itemMain(it);
     const now = itemStats(it)[main];
     const next = itemStats({ ...it, plus: it.plus + 1 })[main];
-    fit(this.fStat.setText(STR.forgeStatLine(attrText(main, now), attrText(main, next))), W5 - 214 - 44);
+    fit(this.fStat.setText(STR.forgeStatLine(attrText(main, now), attrText(main, next))), W6 - 214 - 44);
     if (chance >= 1) this.fRisk.setText(STR.forgeRiskNone).setColor(GREEN);
     else if (brk > 0) this.fRisk.setText(STR.forgeRiskBreak(Math.round(brk * 100))).setColor(RED);
     else this.fRisk.setText(STR.forgeRiskKeep).setColor(TXT.dim);
-    fit(this.fRisk, W5 - 214 - 44);
+    fit(this.fRisk, W6 - 214 - 44);
     const cost = forgeCost(it);
     const have = economy.minerals[cost.world];
     this.fGold.set("coin", fmt(cost.gold), economy.gold >= cost.gold);
     this.fOre.set(`ore_${cost.world}`, `${cost.minerals} / ${fmt(have)} ${WORLDS[cost.world].mineral.name}`, have >= cost.minerals);
-    fit(this.fOre.t, W5 - 380 - 60);
+    fit(this.fOre.t, W6 - 380 - 60);
     if (!this.armed) this.forgeBtn.setLabel(STR.forgeBtnBig(it.plus + 1));
     this.forgeBtn.setEnabled(canAffordForge(it) && !this.busy);
   }
@@ -11121,33 +11468,33 @@ var RitualPanel = class extends Panel {
     const v = this.views.gemas = s.add.container(0, 0);
     this.add(v);
     this.gemSel = null;
-    this.gIn = [-1, 0, 1].map((k) => this.slot(s, v, W5 / 2 + k * 150, 250, 124, () => this.openGemBag()));
-    this.gArrow = bigText(s, W5 / 2, 350, "\u25BC", 34, "#ffe27a");
-    this.gOut = this.slot(s, v, W5 / 2, 452, 150, () => this.openGemBag());
-    this.gOutLvl = bigText(s, W5 / 2 - 96, 452, "", 24, "#ffe27a").setOrigin(1, 0.5);
-    this.gHint = txt(s, W5 / 2, 566, STR.ritualTapSlotGem, 20, "#ffe27a", true).setOrigin(0.5).setStroke(STROKE3, 6);
+    this.gIn = [-1, 0, 1].map((k) => this.slot(s, v, W6 / 2 + k * 150, 250, 124, () => this.openGemBag()));
+    this.gArrow = bigText(s, W6 / 2, 350, "\u25BC", 34, "#ffe27a");
+    this.gOut = this.slot(s, v, W6 / 2, 452, 150, () => this.openGemBag());
+    this.gOutLvl = bigText(s, W6 / 2 - 96, 452, "", 24, "#ffe27a").setOrigin(1, 0.5);
+    this.gHint = txt(s, W6 / 2, 566, STR.ritualTapSlotGem, 20, "#ffe27a", true).setOrigin(0.5).setStroke(STROKE4, 6);
     v.add([this.gArrow, this.gOutLvl, this.gHint]);
     s.tweens.add({ targets: this.gHint, alpha: 0.45, duration: 800, yoyo: true, repeat: -1 });
     this.box(s, v, CARD_Y2, CARD_H2);
     this.gTitle = bigText(s, 48, CARD_Y2 + 42, "", 28, TXT.main).setOrigin(0, 0.5);
-    this.gEff = txt(s, 48, CARD_Y2 + 90, "", 20, TXT.gold, true).setOrigin(0, 0.5).setStroke(STROKE3, 4);
+    this.gEff = txt(s, 48, CARD_Y2 + 90, "", 20, TXT.gold, true).setOrigin(0, 0.5).setStroke(STROKE4, 4);
     this.gHave = txt(s, 48, CARD_Y2 + 136, "", 18, TXT.dim, true).setOrigin(0, 0.5);
-    this.gEmpty = txt(s, W5 / 2, CARD_Y2 + CARD_H2 / 2, STR.gemsEmpty, 20, TXT.dim).setOrigin(0.5).setAlign("center").setWordWrapWidth(W5 - 120);
+    this.gEmpty = txt(s, W6 / 2, CARD_Y2 + CARD_H2 / 2, STR.gemsEmpty, 20, TXT.dim).setOrigin(0.5).setAlign("center").setWordWrapWidth(W6 - 120);
     v.add([this.gTitle, this.gEff, this.gHave, this.gEmpty]);
     this.gGold = this.costChip(s, v, 120, COST_Y);
     this.gOre = this.costChip(s, v, 380, COST_Y);
-    const bw = W5 - 100;
+    const bw = W6 - 100;
     this.gemBtn = new Button(s, 50 + bw * 0.32, BTN_Y2, bw * 0.64, 100, STR.gemFuseBtn, () => this.doMerge(false), {
       fontSize: 30,
       onDisabledClick: () => this.gemWhy()
     });
-    this.gemAllBtn = new Button(s, W5 - 50 - bw * 0.17, BTN_Y2, bw * 0.34, 100, STR.gemMergeAll, () => this.doMerge(true), {
+    this.gemAllBtn = new Button(s, W6 - 50 - bw * 0.17, BTN_Y2, bw * 0.34, 100, STR.gemMergeAll, () => this.doMerge(true), {
       fontSize: 20,
       color: COL.royal,
       border: COL.royalBorder,
       onDisabledClick: () => this.gemWhy()
     });
-    this.gBagBtn = new Button(s, W5 / 2, SUB_Y, 360, 70, STR.ritualOpenGems, () => this.openGemBag(), { fontSize: 22, color: COL.card, border: COL.border });
+    this.gBagBtn = new Button(s, W6 / 2, SUB_Y, 360, 70, STR.ritualOpenGems, () => this.openGemBag(), { fontSize: 22, color: COL.card, border: COL.border });
     v.add([this.gemBtn, this.gemAllBtn, this.gBagBtn]);
   }
   openGemBag() {
@@ -11252,8 +11599,8 @@ var RitualPanel = class extends Panel {
     this.gOut.glow.setFillStyle(GEMS[g.type].color, 0.4);
     this.gOut.icon.setAlpha(have >= 3 ? 1 : 0.35);
     this.gOutLvl.setText(maxed ? "MAX" : STR.gemLvlShort(g.lvl + 1));
-    fit(this.gTitle.setText(maxed ? gemLabel(key) : STR.gemTitleStep(GEMS[g.type].name, g.lvl, g.lvl + 1)).setColor(hex(GEMS[g.type].light)), W5 - 96);
-    fit(this.gEff.setText(maxed ? gemEffect(key) : `${gemEffect(key)}  \u279C  ${gemEffect(gemKey(g.type, g.lvl + 1))}`), W5 - 96);
+    fit(this.gTitle.setText(maxed ? gemLabel(key) : STR.gemTitleStep(GEMS[g.type].name, g.lvl, g.lvl + 1)).setColor(hex(GEMS[g.type].light)), W6 - 96);
+    fit(this.gEff.setText(maxed ? gemEffect(key) : `${gemEffect(key)}  \u279C  ${gemEffect(gemKey(g.type, g.lvl + 1))}`), W6 - 96);
     this.gHave.setText(STR.gemHaveLine(have, Math.floor(have / 3))).setColor(have >= 3 ? GREEN : RED);
     if (maxed) {
       this.gGold.setVisible(false);
@@ -11264,7 +11611,7 @@ var RitualPanel = class extends Panel {
       const hv = economy.minerals[m.world];
       this.gGold.set("coin", fmt(c), economy.gold >= c);
       this.gOre.set(`ore_${m.world}`, `${m.n} / ${fmt(hv)} ${WORLDS[m.world].mineral.name}`, hv >= m.n);
-      fit(this.gOre.t, W5 - 380 - 60);
+      fit(this.gOre.t, W6 - 380 - 60);
     }
     const ok = canMerge(key) && !this.busy;
     this.gemBtn.setLabel(maxed ? STR.gemMax : STR.gemFuseBtn).setEnabled(ok);
@@ -11277,7 +11624,7 @@ var RitualPanel = class extends Panel {
     this.altarKind = "item";
     this.chosen = [];
     this.kindBtns = [["item", STR.altarKindItems], ["hero", STR.altarKindHeroes]].map(([k, label], i) => {
-      const b = new Button(s, W5 - 202 + i * 128, TOP + 34, 120, 48, label, () => {
+      const b = new Button(s, W6 - 202 + i * 128, TOP + 34, 120, 48, label, () => {
         if (this.busy || this.altarKind === k) return;
         this.altarKind = k;
         this.chosen = [];
@@ -11287,32 +11634,32 @@ var RitualPanel = class extends Panel {
       v.add(b);
       return b;
     });
-    this.aCenter = { x: W5 / 2, y: 368 };
+    this.aCenter = { x: W6 / 2, y: 368 };
     this.aRing = s.add.circle(this.aCenter.x, this.aCenter.y, 168, 0, 0.22).setStrokeStyle(5, 13145642, 0.85);
     this.aRing2 = s.add.circle(this.aCenter.x, this.aCenter.y, 148, 0, 0).setStrokeStyle(2, 13145642, 0.5);
     this.aBeam = s.add.rectangle(this.aCenter.x, this.aCenter.y - 200, 150, 400, 16777215, 0);
     v.add([this.aRing, this.aRing2, this.aBeam]);
     this.aSlots = [0, 1, 2, 3, 4].map((k) => this.slot(s, v, 0, 0, 98, () => this.tapAltarSlot(k)));
     this.aOut = this.slot(s, v, this.aCenter.x, this.aCenter.y, 132, () => this.openAltarBag());
-    this.aHint = txt(s, W5 / 2, 600, STR.ritualTapSlotAltar, 20, "#ffe27a", true).setOrigin(0.5).setStroke(STROKE3, 6);
+    this.aHint = txt(s, W6 / 2, 600, STR.ritualTapSlotAltar, 20, "#ffe27a", true).setOrigin(0.5).setStroke(STROKE4, 6);
     v.add(this.aHint);
     s.tweens.add({ targets: this.aHint, alpha: 0.45, duration: 800, yoyo: true, repeat: -1 });
     this.box(s, v, CARD_Y2, CARD_H2);
     this.aTitle = bigText(s, 48, CARD_Y2 + 42, "", 26, TXT.main).setOrigin(0, 0.5);
     this.aSub = txt(s, 48, CARD_Y2 + 88, "", 17, TXT.dim, true).setOrigin(0, 0.5);
-    this.aBarBg = s.add.rectangle(48, CARD_Y2 + 140, W5 - 96 - 110, 20, 2758720).setOrigin(0, 0.5).setStrokeStyle(2, 13145642);
+    this.aBarBg = s.add.rectangle(48, CARD_Y2 + 140, W6 - 96 - 110, 20, 2758720).setOrigin(0, 0.5).setStrokeStyle(2, 13145642);
     this.aBar = s.add.rectangle(50, CARD_Y2 + 140, 10, 16, 6279242).setOrigin(0, 0.5);
-    this.aCount = txt(s, W5 - 48, CARD_Y2 + 140, "", 22, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE3, 4);
+    this.aCount = txt(s, W6 - 48, CARD_Y2 + 140, "", 22, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE4, 4);
     v.add([this.aTitle, this.aSub, this.aBarBg, this.aBar, this.aCount]);
     this.aGold = this.costChip(s, v, 120, COST_Y);
-    this.aChance = txt(s, W5 - 60, COST_Y, "", 22, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE3, 4);
+    this.aChance = txt(s, W6 - 60, COST_Y, "", 22, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE4, 4);
     v.add(this.aChance);
-    this.altarBtn = new Button(s, W5 / 2, BTN_Y2, W5 - 100, 100, STR.altarBtnIdle, () => this.doCombine(), {
+    this.altarBtn = new Button(s, W6 / 2, BTN_Y2, W6 - 100, 100, STR.altarBtnIdle, () => this.doCombine(), {
       fontSize: 30,
       onDisabledClick: () => this.altarWhy()
     });
-    this.aAutoBtn = new Button(s, W5 / 2 - 150, SUB_Y, 270, 70, STR.altarAuto, () => this.autoFill(), { fontSize: 20, color: COL.royal, border: COL.royalBorder });
-    this.aClearBtn = new Button(s, W5 / 2 + 150, SUB_Y, 270, 70, STR.altarClear, () => {
+    this.aAutoBtn = new Button(s, W6 / 2 - 150, SUB_Y, 270, 70, STR.altarAuto, () => this.autoFill(), { fontSize: 20, color: COL.royal, border: COL.royalBorder });
+    this.aClearBtn = new Button(s, W6 / 2 + 150, SUB_Y, 270, 70, STR.altarClear, () => {
       this.chosen = [];
       this.refresh();
     }, { fontSize: 20, color: COL.card, border: COL.border });
@@ -11520,10 +11867,10 @@ var RitualPanel = class extends Panel {
     const n = objs.length;
     if (first) {
       const from = RARITY_NAMES[rarity], to = RARITY_NAMES[rarity + 1];
-      fit(this.aTitle.setText(this.altarKind === "item" ? STR.altarItem(need, slotById(first.slot).name, from, to) : STR.altarHero(need, from, to)).setColor(RARITY_TEXT[rarity + 1]), W5 - 96);
+      fit(this.aTitle.setText(this.altarKind === "item" ? STR.altarItem(need, slotById(first.slot).name, from, to) : STR.altarHero(need, from, to)).setColor(RARITY_TEXT[rarity + 1]), W6 - 96);
     } else this.aTitle.setText(this.altarKind === "item" ? STR.altarTitleItems : STR.altarTitleHeroes).setColor(TXT.main);
-    fit(this.aSub.setText(n >= need ? STR.altarReadyChance(Math.round(altarChance(rarity) * 100)) : STR.altarSubPick(need - n)).setColor(n >= need ? GREEN : TXT.dim), W5 - 96);
-    this.aBar.width = Math.max(4, (W5 - 96 - 114) * n / need);
+    fit(this.aSub.setText(n >= need ? STR.altarReadyChance(Math.round(altarChance(rarity) * 100)) : STR.altarSubPick(need - n)).setColor(n >= need ? GREEN : TXT.dim), W6 - 96);
+    this.aBar.width = Math.max(4, (W6 - 96 - 114) * n / need);
     this.aBar.setFillStyle(n >= need ? 6279242 : 13145642);
     this.aCount.setText(`${n}/${need}`).setColor(n >= need ? GREEN : TXT.main);
     const cost = chosenCost(this.altarKind, this.chosen);
@@ -11562,7 +11909,7 @@ var RitualPanel = class extends Panel {
 };
 
 // src/ui/InventoryPanel.js
-var W6 = BALANCE.screen.width;
+var W7 = BALANCE.screen.width;
 var SLOT = 82;
 var SLOT_GAP = 8;
 var DOLL_Y = 158;
@@ -11579,14 +11926,14 @@ var InventoryPanel = class extends Panel {
     this.sort = "rarity";
     const s = scene;
     this.prevHero = new Button(s, 70, 112, 70, 54, "<", () => this.turnHero(-1), { fontSize: 26, color: COL.card, border: COL.border });
-    this.nextHero = new Button(s, W6 - 70, 112, 70, 54, ">", () => this.turnHero(1), { fontSize: 26, color: COL.card, border: COL.border });
-    this.heroName = txt(s, W6 / 2, 100, "", 24, TXT.main, true).setOrigin(0.5);
-    this.heroSub = txt(s, W6 / 2, 128, "", 17, TXT.dim).setOrigin(0.5);
+    this.nextHero = new Button(s, W7 - 70, 112, 70, 54, ">", () => this.turnHero(1), { fontSize: 26, color: COL.card, border: COL.border });
+    this.heroName = txt(s, W7 / 2, 100, "", 24, TXT.main, true).setOrigin(0.5);
+    this.heroSub = txt(s, W7 / 2, 128, "", 17, TXT.dim).setOrigin(0.5);
     this.add([this.prevHero, this.nextHero, this.heroName, this.heroSub]);
     const left = GEAR_SLOTS.slice(0, 5);
     const right = GEAR_SLOTS.slice(5);
     this.slotCells = [];
-    [[left, 28], [right, W6 - 28 - SLOT]].forEach(([list, x]) => {
+    [[left, 28], [right, W7 - 28 - SLOT]].forEach(([list, x]) => {
       list.forEach((sl, i) => {
         const y = DOLL_Y + i * (SLOT + SLOT_GAP);
         const bg = card(s, x, y, SLOT, SLOT, COL.border, 1182238);
@@ -11604,7 +11951,7 @@ var InventoryPanel = class extends Panel {
         this.slotCells.push({ key: sl.key, type: sl.type, bg, back, icon, plus, label });
       });
     });
-    const cx = W6 / 2;
+    const cx = W7 / 2;
     this.pedestal = s.add.ellipse(cx, DOLL_Y + 300, 200, 40, 1182238, 0.6);
     this.glow = s.add.circle(cx, DOLL_Y + 190, 120, 16777215, 0.06);
     this.portrait = s.add.sprite(cx, DOLL_Y + 196, "hero0_down_0").setScale(6 / 0.65);
@@ -11627,12 +11974,12 @@ var InventoryPanel = class extends Panel {
     this.powerText = txt(s, cx, DOLL_Y + 30, "", 22, TXT.gold, true).setOrigin(0.5).setStroke("#12081c", 6);
     this.add(this.powerText);
     this.bagTitle = txt(s, 24, BAG_Y - 22, "", 21, TXT.gold).setOrigin(0, 0.5);
-    this.pageText = txt(s, W6 - 140, BAG_Y - 22, "", 18, TXT.dim).setOrigin(0.5);
-    this.prevBtn = new Button(s, W6 - 196, BAG_Y - 22, 50, 40, "<", () => this.turn(-1), { fontSize: 22, color: COL.card, border: COL.border });
-    this.nextBtn = new Button(s, W6 - 84, BAG_Y - 22, 50, 40, ">", () => this.turn(1), { fontSize: 22, color: COL.card, border: COL.border });
+    this.pageText = txt(s, W7 - 140, BAG_Y - 22, "", 18, TXT.dim).setOrigin(0.5);
+    this.prevBtn = new Button(s, W7 - 196, BAG_Y - 22, 50, 40, "<", () => this.turn(-1), { fontSize: 22, color: COL.card, border: COL.border });
+    this.nextBtn = new Button(s, W7 - 84, BAG_Y - 22, 50, 40, ">", () => this.turn(1), { fontSize: 22, color: COL.card, border: COL.border });
     this.sortBtn = new Button(s, 330, BAG_Y - 22, 150, 40, "", () => this.cycleSort(), { fontSize: 16, color: COL.card, border: COL.border });
     this.add([this.bagTitle, this.pageText, this.prevBtn, this.nextBtn, this.sortBtn]);
-    const gx = (W6 - (BAG_COLS * CELL2 + (BAG_COLS - 1) * 6)) / 2;
+    const gx = (W7 - (BAG_COLS * CELL2 + (BAG_COLS - 1) * 6)) / 2;
     this.cells = [];
     for (let i = 0; i < BAG_COLS * BAG_ROWS; i++) {
       const x = gx + i % BAG_COLS * (CELL2 + 6);
@@ -11763,7 +12110,7 @@ var InventoryPanel = class extends Panel {
 };
 
 // src/ui/MarketPanel.js
-var W7 = BALANCE.screen.width;
+var W8 = BALANCE.screen.width;
 var ROOM_Y = 92;
 var MarketPanel = class extends Panel {
   constructor(scene, { onClose }) {
@@ -11777,15 +12124,15 @@ var MarketPanel = class extends Panel {
     this.add(this.sign);
     s.tweens.add({ targets: this.sign, angle: { from: -2, to: 2 }, duration: 1400, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
     const y = ROOM_Y + 380;
-    this.add(card(s, 24, y, W7 - 48, 150, COL.gold));
+    this.add(card(s, 24, y, W8 - 48, 150, COL.gold));
     this.add(txt(s, 48, y + 30, STR.marketNpc, 22, TXT.gold, true).setOrigin(0, 0.5));
-    this.tradeBtn = new Button(s, W7 - 160, y + 32, 236, 50, STR.marketTrade, () => s.resourcesModal?.show("trade"), { fontSize: 19 });
+    this.tradeBtn = new Button(s, W8 - 160, y + 32, 236, 50, STR.marketTrade, () => s.resourcesModal?.show("trade"), { fontSize: 19 });
     this.add(this.tradeBtn);
-    this.add(txt(s, 48, y + 62, STR.marketInfo, 18, TXT.main).setOrigin(0, 0).setWordWrapWidth(W7 - 96));
+    this.add(txt(s, 48, y + 62, STR.marketInfo, 18, TXT.main).setOrigin(0, 0).setWordWrapWidth(W8 - 96));
     const opts = STR.marketFeatures;
     opts.forEach((label, i) => {
-      const bx = 24 + (W7 - 48) / opts.length * (i + 0.5);
-      const b = new Button(s, bx, y + 220, (W7 - 48) / opts.length - 12, 70, label, () => s.toast.show(STR.marketLocked, 2200), {
+      const bx = 24 + (W8 - 48) / opts.length * (i + 0.5);
+      const b = new Button(s, bx, y + 220, (W8 - 48) / opts.length - 12, 70, label, () => s.toast.show(STR.marketLocked, 2200), {
         fontSize: 18,
         color: COL.card,
         border: COL.border
@@ -11793,7 +12140,7 @@ var MarketPanel = class extends Panel {
       b.setAlpha(0.55);
       this.add(b);
     });
-    this.add(txt(s, W7 / 2, y + 296, STR.marketFoot, 17, TXT.dim).setOrigin(0.5).setAlign("center").setWordWrapWidth(W7 - 80));
+    this.add(txt(s, W8 / 2, y + 296, STR.marketFoot, 17, TXT.dim).setOrigin(0.5).setAlign("center").setWordWrapWidth(W8 - 80));
     const vy = y + 340;
     const SAMPLE = [
       { item: { slot: "weapon", rarity: 3, ilvl: 120, plus: 7, stars: 0, cls: "attacker", affixes: [] }, price: 480, seller: "Pavio_Real" },
@@ -11803,20 +12150,20 @@ var MarketPanel = class extends Panel {
     this.add(txt(s, 24, vy, STR.marketShowcase, 22, TXT.gold, true).setOrigin(0, 0.5));
     SAMPLE.forEach((o, i) => {
       const ry = vy + 30 + i * 92;
-      const bg = card(s, 24, ry, W7 - 48, 84, RARITY_COLORS[o.item.rarity], 1182238);
+      const bg = card(s, 24, ry, W8 - 48, 84, RARITY_COLORS[o.item.rarity], 1182238);
       const icon = s.add.image(70, ry + 42, itemIcon(o.item)).setDisplaySize(70, 70);
       const name = fit(txt(s, 118, ry + 26, itemTitle(o.item), 20, RARITY_TEXT[o.item.rarity], true).setOrigin(0, 0.5), 360);
       const sub = fit(txt(s, 118, ry + 56, `${itemSubtitle(o.item)} \xB7 ${o.seller}`, 15, TXT.dim).setOrigin(0, 0.5), 360);
-      const price = new Button(s, W7 - 110, ry + 42, 150, 56, `    ${o.price}`, () => s.toast.show(STR.marketLocked, 2200), {
+      const price = new Button(s, W8 - 110, ry + 42, 150, 56, `    ${o.price}`, () => s.toast.show(STR.marketLocked, 2200), {
         fontSize: 18,
         color: COL.card,
         border: COL.border
       });
       price.setAlpha(0.7);
-      const gem = s.add.image(W7 - 160, ry + 42, "crystal").setDisplaySize(30, 30).setAlpha(0.85);
+      const gem = s.add.image(W8 - 160, ry + 42, "crystal").setDisplaySize(30, 30).setAlpha(0.85);
       this.add([bg, icon, name, sub, price, gem]);
     });
-    this.add(txt(s, W7 / 2, vy + 316, STR.marketShowcaseNote, 16, TXT.dim).setOrigin(0.5).setAlign("center").setWordWrapWidth(W7 - 80));
+    this.add(txt(s, W8 / 2, vy + 316, STR.marketShowcaseNote, 16, TXT.dim).setOrigin(0.5).setAlign("center").setWordWrapWidth(W8 - 80));
     this.onOpen = () => this.room.setRoom("mercado");
   }
   refresh() {
@@ -11992,7 +12339,7 @@ function teamPower(team = economy.activeTeam) {
 }
 
 // src/ui/ClanSearch.js
-var W8 = BALANCE.screen.width;
+var W9 = BALANCE.screen.width;
 var PER_PAGE3 = 5;
 var CARD_Y3 = 412;
 var CARD_H3 = 126;
@@ -12004,16 +12351,16 @@ var ClanSearch = class extends Phaser.GameObjects.Container {
     this.soon = soon;
     this.page = 0;
     this.filters = { slots: true, open: true, power: false, lang: true };
-    this.add(card(s, 20, 92, W8 - 40, 44, COL.gold, 2759176));
-    this.add(txt(s, W8 / 2, 114, STR.clanNoticeSearch, 15, TXT.gold).setOrigin(0.5));
-    this.add(card(s, 20, 146, W8 - 40, 104, COL.gold));
+    this.add(card(s, 20, 92, W9 - 40, 44, COL.gold, 2759176));
+    this.add(txt(s, W9 / 2, 114, STR.clanNoticeSearch, 15, TXT.gold).setOrigin(0.5));
+    this.add(card(s, 20, 146, W9 - 40, 104, COL.gold));
     this.add(drawEmblem(s, 62, 198, 66, CLAN_INVITE.emblem));
     this.add(txt(s, 110, 166, STR.clanInviteTag, 13, TXT.gold, true).setOrigin(0, 0.5));
     this.add(fit(txt(s, 110, 192, STR.clanInviteFrom(CLAN_INVITE.from), 19, TXT.main, true).setOrigin(0, 0.5), 320));
     this.add(fit(txt(s, 110, 222, STR.clanInviteTo(CLAN_INVITE.clan, CLAN_INVITE.league), 13, TXT.dim).setOrigin(0, 0.5), 320));
     this.add(new Button(s, 496, 198, 124, 56, STR.clanAccept, onAccept, { fontSize: 18 }));
     this.add(new Button(s, 626, 198, 116, 56, STR.clanRefuse, soon, { fontSize: 17, color: COL.card, border: COL.border }));
-    const box = s.add.rectangle(20, 262, W8 - 40, 54, 787988).setOrigin(0).setStrokeStyle(2, 8016920);
+    const box = s.add.rectangle(20, 262, W9 - 40, 54, 787988).setOrigin(0).setStrokeStyle(2, 8016920);
     box.setInteractive({ useHandCursor: true }).on("pointerup", soon);
     const lens = s.add.graphics({ x: 48, y: 289 });
     lens.lineStyle(3, 11049152).strokeCircle(-2, -2, 8).lineBetween(4, 4, 11, 11);
@@ -12031,10 +12378,10 @@ var ClanSearch = class extends Phaser.GameObjects.Container {
       return b;
     });
     this.add(txt(s, 24, 390, STR.clanSuggested, 19, TXT.gold, true).setOrigin(0, 0.5));
-    this.add(txt(s, W8 - 24, 390, STR.clanSuggestedNote, 14, TXT.dim).setOrigin(1, 0.5));
+    this.add(txt(s, W9 - 24, 390, STR.clanSuggestedNote, 14, TXT.dim).setOrigin(1, 0.5));
     this.cards = Array.from({ length: PER_PAGE3 }, (_, i) => {
       const y = CARD_Y3 + i * CARD_GAP;
-      const bg = card(s, 20, y, W8 - 40, CARD_H3);
+      const bg = card(s, 20, y, W9 - 40, CARD_H3);
       const emb = drawEmblem(s, 66, y + 52, 72, "0".repeat(64));
       const name = txt(s, 116, y + 26, "", 21, TXT.main, true).setOrigin(0, 0.5);
       const info = txt(s, 116, y + 54, "", 14, TXT.dim).setOrigin(0, 0.5);
@@ -12048,7 +12395,7 @@ var ClanSearch = class extends Phaser.GameObjects.Container {
       this.add(c.all);
       return c;
     });
-    this.empty = txt(s, W8 / 2, CARD_Y3 + 60, STR.clanNoResults, 18, TXT.dim).setOrigin(0.5).setVisible(false);
+    this.empty = txt(s, W9 / 2, CARD_Y3 + 60, STR.clanNoResults, 18, TXT.dim).setOrigin(0.5).setVisible(false);
     this.add(this.empty);
     this.createBtn = new Button(s, 232, 1140, 424, 72, STR.clanCreateMine, onCreate, { fontSize: 22 });
     this.createBtn.label.setY(-12);
@@ -12117,7 +12464,7 @@ var ClanSearch = class extends Phaser.GameObjects.Container {
 };
 
 // src/ui/ClanCreate.js
-var W9 = BALANCE.screen.width;
+var W10 = BALANCE.screen.width;
 var GX = 26;
 var GY = 306;
 var CELL3 = 54;
@@ -12145,9 +12492,9 @@ var ClanCreate = class extends Phaser.GameObjects.Container {
     this.mirror = false;
     this.color = 10;
     this.undo = [];
-    this.add(card(s, 20, 92, W9 - 40, 44, COL.gold, 2759176));
-    this.add(txt(s, W9 / 2, 114, STR.clanNoticeCreate, 15, TXT.gold).setOrigin(0.5));
-    this.add(card(s, 20, 146, W9 - 40, 118, COL.gold));
+    this.add(card(s, 20, 92, W10 - 40, 44, COL.gold, 2759176));
+    this.add(txt(s, W10 / 2, 114, STR.clanNoticeCreate, 15, TXT.gold).setOrigin(0.5));
+    this.add(card(s, 20, 146, W10 - 40, 118, COL.gold));
     this.pvBig = drawEmblem(s, 80, 205, 92, EMPTY_EMBLEM);
     this.add(txt(s, 146, 166, STR.clanNameLabel, 14, TXT.dim).setOrigin(0, 0.5));
     const nameBox = s.add.rectangle(146, 178, 420, 50, 787988).setOrigin(0).setStrokeStyle(2, 8016920);
@@ -12239,12 +12586,12 @@ var ClanCreate = class extends Phaser.GameObjects.Container {
       this.changed();
     }, { fontSize: 17, color: COL.card, border: COL.border });
     this.add(this.langBtn);
-    this.createBtn = new Button(s, W9 / 2, ry + 151, W9 - 40, 70, STR.clanCreate, () => {
+    this.createBtn = new Button(s, W10 / 2, ry + 151, W10 - 40, 70, STR.clanCreate, () => {
       this.save();
       this.scene.toast.show(STR.clanDraftSaved, 2600);
     }, { fontSize: 24 });
     this.createBtn.label.setY(-12);
-    this.add([this.createBtn, txt(s, W9 / 2, ry + 169, STR.clanCreateCost(100), 14, TXT.onGold).setOrigin(0.5)]);
+    this.add([this.createBtn, txt(s, W10 / 2, ry + 169, STR.clanCreateCost(100), 14, TXT.onGold).setOrigin(0.5)]);
   }
   // ---------- Pintura ----------
   cellFrom(x, y) {
@@ -12406,7 +12753,7 @@ var ClanCreate = class extends Phaser.GameObjects.Container {
 };
 
 // src/ui/ClanPanel.js
-var W10 = BALANCE.screen.width;
+var W11 = BALANCE.screen.width;
 var VIEW_Y = 392;
 function weekLeft() {
   const tz = (/* @__PURE__ */ new Date()).getTimezoneOffset() * 6e4;
@@ -12474,7 +12821,7 @@ var ClanPanel = class extends Panel {
   buildHeader(s) {
     const C = CLAN_PREVIEW;
     const y = 92;
-    this.pc.add(card(s, 20, y, W10 - 40, 160));
+    this.pc.add(card(s, 20, y, W11 - 40, 160));
     this.pc.add(drawEmblem(s, 76, y + 76, 96, C.emblem));
     this.pc.add(txt(s, 136, y + 34, C.name, 28, TXT.main, true).setOrigin(0, 0.5));
     this.pc.add(txt(s, 136, y + 70, STR.clanInfo(C.level, C.memberCount, BALANCE.clan.maxMembers, C.members[0].name), 17, TXT.dim).setOrigin(0, 0.5));
@@ -12486,14 +12833,14 @@ var ClanPanel = class extends Panel {
     };
     const nx = chip(136, STR.clanLeague(C.league, C.leaguePos, C.leagueSize), 3811848, 15251530, TXT.gold);
     chip(nx, STR.clanBonus(C.goldBonusPct), 928314, 4894944, "#9fe8ff");
-    this.pc.add(card(s, 20, 262, W10 - 40, 50, COL.gold, 2759176));
-    this.pc.add(txt(s, W10 / 2, 287, STR.clanNotice, 16, TXT.gold).setOrigin(0.5).setWordWrapWidth(W10 - 80).setAlign("center"));
+    this.pc.add(card(s, 20, 262, W11 - 40, 50, COL.gold, 2759176));
+    this.pc.add(txt(s, W11 / 2, 287, STR.clanNotice, 16, TXT.gold).setOrigin(0.5).setWordWrapWidth(W11 - 80).setAlign("center"));
   }
   // ---------- Colosso do clã ----------
   buildColossus(s) {
     const v = this.views.colossus;
     const y = VIEW_Y;
-    v.add(card(s, 20, y, W10 - 40, 360, COL.gold));
+    v.add(card(s, 20, y, W11 - 40, 360, COL.gold));
     v.add(s.add.rectangle(36, y + 14, 200, 200, 1182238).setOrigin(0).setStrokeStyle(2, 5911560));
     const glow = s.add.circle(136, y + 130, 80, 16734760, 0.22);
     v.add(glow);
@@ -12527,10 +12874,10 @@ var ClanPanel = class extends Panel {
       ring.setInteractive({ useHandCursor: true }).on("pointerup", this.soon);
       return { ring, icon, ok, okT, lbl, x };
     });
-    this.cNext = txt(s, W10 / 2, y + 334, "", 15, TXT.good).setOrigin(0.5);
+    this.cNext = txt(s, W11 / 2, y + 334, "", 15, TXT.good).setOrigin(0.5);
     v.add(this.cNext);
     const py = y + 372;
-    v.add(card(s, 20, py, W10 - 40, 104));
+    v.add(card(s, 20, py, W11 - 40, 104));
     v.add(txt(s, 40, py + 22, STR.clanYourBest, 15, TXT.dim).setOrigin(0, 0.5));
     this.myDmg = txt(s, 40, py + 52, "", 26, "#ffb070", true).setOrigin(0, 0.5);
     this.myRank = txt(s, 0, py + 56, "", 16, TXT.dim).setOrigin(0, 0.5);
@@ -12543,10 +12890,10 @@ var ClanPanel = class extends Panel {
     v.add([this.attackBtn, this.attackSub]);
     const ty = py + 120;
     v.add(txt(s, 24, ty, STR.clanTopTitle, 19, TXT.gold, true).setOrigin(0, 0.5));
-    v.add(txt(s, W10 - 24, ty, STR.clanTopTries, 14, TXT.dim).setOrigin(1, 0.5));
+    v.add(txt(s, W11 - 24, ty, STR.clanTopTries, 14, TXT.dim).setOrigin(1, 0.5));
     this.topRows = [0, 1, 2, 3].map((i) => {
       const ry = ty + 40 + i * 54;
-      const bg = s.add.rectangle(20, ry, W10 - 40, 50, 16777215, i % 2 ? 0 : 0.03).setOrigin(0, 0.5);
+      const bg = s.add.rectangle(20, ry, W11 - 40, 50, 16777215, i % 2 ? 0 : 0.03).setOrigin(0, 0.5);
       const rk = txt(s, 46, ry, "", 19, TXT.dim, true).setOrigin(0.5);
       const av = this.avatar(s, 90, ry, null, 2.2);
       const nm = txt(s, 120, ry - 9, "", 18, TXT.main, true).setOrigin(0, 0.5);
@@ -12558,7 +12905,7 @@ var ClanPanel = class extends Panel {
       return { bg, rk, av, nm, role, bar, dv, dots };
     });
     const hy = ty + 40 + 4 * 54 + 4;
-    v.add(card(s, 20, hy, W10 - 40, 84));
+    v.add(card(s, 20, hy, W11 - 40, 84));
     const r = CLAN_PREVIEW.requests[0];
     v.add(this.avatar(s, 60, hy + 42, r.hero, 2.2));
     v.add(txt(s, 96, hy + 26, STR.clanAsked(r.name), 18, TXT.main, true).setOrigin(0, 0.5));
@@ -12643,19 +12990,19 @@ var ClanPanel = class extends Panel {
     const v = this.views.members;
     this.memberRows = Array.from({ length: 10 }, (_, i) => {
       const y = VIEW_Y + 30 + i * 70;
-      const bg = s.add.rectangle(20, y, W10 - 40, 64, 16777215, i % 2 ? 0 : 0.04).setOrigin(0, 0.5);
+      const bg = s.add.rectangle(20, y, W11 - 40, 64, 16777215, i % 2 ? 0 : 0.04).setOrigin(0, 0.5);
       const av = this.avatar(s, 60, y, null, 2.4);
       const nm = txt(s, 100, y - 13, "", 20, TXT.main, true).setOrigin(0, 0.5);
       const role = txt(s, 0, y - 12, "", 13, TXT.gold).setOrigin(0, 0.5);
       const line = txt(s, 100, y + 15, "", 14, TXT.dim).setOrigin(0, 0.5);
-      const dv = txt(s, W10 - 36, y - 8, "", 18, "#ffb070", true).setOrigin(1, 0.5);
-      const dl = txt(s, W10 - 36, y + 15, "Colosso", 12, TXT.dim).setOrigin(1, 0.5);
+      const dv = txt(s, W11 - 36, y - 8, "", 18, "#ffb070", true).setOrigin(1, 0.5);
+      const dl = txt(s, W11 - 36, y + 15, "Colosso", 12, TXT.dim).setOrigin(1, 0.5);
       v.add([bg, av, nm, role, line, dv, dl]);
       return { bg, av, nm, role, line, dv };
     });
     const by = VIEW_Y + 30 + 10 * 70 + 30;
-    v.add(new Button(s, W10 / 2 - 170, by, 320, 60, STR.clanInvite, this.soon, { fontSize: 20 }));
-    v.add(new Button(s, W10 / 2 + 170, by, 320, 60, STR.clanLeave, () => this.leaveModal.show(), { fontSize: 20, color: COL.danger, border: COL.dangerBorder }));
+    v.add(new Button(s, W11 / 2 - 170, by, 320, 60, STR.clanInvite, this.soon, { fontSize: 20 }));
+    v.add(new Button(s, W11 / 2 + 170, by, 320, 60, STR.clanLeave, () => this.leaveModal.show(), { fontSize: 20, color: COL.danger, border: COL.dangerBorder }));
   }
   refreshMembers() {
     const list = this.roster();
@@ -12680,16 +13027,16 @@ var ClanPanel = class extends Panel {
     v.add(this.rankTitle);
     this.rankRows = Array.from({ length: 12 }, (_, i) => {
       const y = VIEW_Y + 56 + i * 60;
-      const bg = s.add.rectangle(20, y, W10 - 40, 56, 16777215, i % 2 ? 0 : 0.04).setOrigin(0, 0.5);
+      const bg = s.add.rectangle(20, y, W11 - 40, 56, 16777215, i % 2 ? 0 : 0.04).setOrigin(0, 0.5);
       const rk = txt(s, 48, y, "", 20, TXT.dim, true).setOrigin(0.5);
       const sh = s.add.container(100, y);
       const nm = txt(s, 136, y - 10, "", 19, TXT.main, true).setOrigin(0, 0.5);
       const line = txt(s, 136, y + 14, "", 13, TXT.dim).setOrigin(0, 0.5);
-      const dv = txt(s, W10 - 36, y, "", 18, "#ffb070", true).setOrigin(1, 0.5);
+      const dv = txt(s, W11 - 36, y, "", 18, "#ffb070", true).setOrigin(1, 0.5);
       v.add([bg, rk, sh, nm, line, dv]);
       return { bg, rk, sh, nm, line, dv };
     });
-    v.add(txt(s, W10 / 2, VIEW_Y + 56 + 12 * 60, STR.clanRankFoot, 15, TXT.dim).setOrigin(0.5));
+    v.add(txt(s, W11 / 2, VIEW_Y + 56 + 12 * 60, STR.clanRankFoot, 15, TXT.dim).setOrigin(0.5));
   }
   refreshRanking() {
     const C = CLAN_PREVIEW;
@@ -12719,7 +13066,7 @@ var ClanPanel = class extends Panel {
     v.add(txt(s, 24, VIEW_Y + 10, STR.clanHelpsToday(C.helpsToday, BALANCE.clan.helpsPerDay, BALANCE.clan.helpCrystals), 17, TXT.gold, true).setOrigin(0, 0.5));
     C.requests.forEach((r, i) => {
       const y = VIEW_Y + 40 + i * 100;
-      v.add(card(s, 20, y, W10 - 40, 90));
+      v.add(card(s, 20, y, W11 - 40, 90));
       const av = this.avatar(s, 62, y + 45, r.hero, 2.4);
       av.heroData = r.hero;
       v.add(av);
@@ -12728,7 +13075,7 @@ var ClanPanel = class extends Panel {
       v.add(new Button(s, 594, y + 45, 196, 56, STR.clanHelp(BALANCE.clan.helpMinutes), this.soon, { fontSize: 17, color: 3840736, border: 932454 }));
     });
     const by = VIEW_Y + 40 + C.requests.length * 100 + 50;
-    v.add(new Button(s, W10 / 2, by, W10 - 120, 66, STR.clanAskHelp, this.soon, { fontSize: 21 }));
+    v.add(new Button(s, W11 / 2, by, W11 - 120, 66, STR.clanAskHelp, this.soon, { fontSize: 21 }));
   }
   setPage(p) {
     this.page = p;
@@ -12767,14 +13114,14 @@ var ClanLeaveModal = class extends Modal {
     super(scene, 360);
     const s = scene;
     const C = CLAN_PREVIEW;
-    const panel = frame(s, 60, 400, W10 - 120, 470, COL.panel).setOrigin(0).setStrokeStyle(4, COL.gold);
+    const panel = frame(s, 60, 400, W11 - 120, 470, COL.panel).setOrigin(0).setStrokeStyle(4, COL.gold);
     panel.setInteractive();
-    const title = txt(s, W10 / 2, 450, STR.clanLeaveTitle, 34, TXT.gold).setOrigin(0.5);
-    const emb = drawEmblem(s, W10 / 2 - 110, 510, 52, C.emblem);
-    const name = txt(s, W10 / 2 - 74, 510, C.name, 24, TXT.main, true).setOrigin(0, 0.5);
-    const lines = txt(s, 96, 552, STR.clanLeaveLines(BALANCE.clan.rejoinHours).join("\n"), 17, TXT.dim).setWordWrapWidth(W10 - 192).setLineSpacing(10);
-    const stay = new Button(s, W10 / 2 - 140, 806, 240, 66, STR.clanStay, () => this.close(), { fontSize: 22 });
-    const leave = new Button(s, W10 / 2 + 140, 806, 240, 66, STR.clanLeaveConfirm, () => {
+    const title = txt(s, W11 / 2, 450, STR.clanLeaveTitle, 34, TXT.gold).setOrigin(0.5);
+    const emb = drawEmblem(s, W11 / 2 - 110, 510, 52, C.emblem);
+    const name = txt(s, W11 / 2 - 74, 510, C.name, 24, TXT.main, true).setOrigin(0, 0.5);
+    const lines = txt(s, 96, 552, STR.clanLeaveLines(BALANCE.clan.rejoinHours).join("\n"), 17, TXT.dim).setWordWrapWidth(W11 - 192).setLineSpacing(10);
+    const stay = new Button(s, W11 / 2 - 140, 806, 240, 66, STR.clanStay, () => this.close(), { fontSize: 22 });
+    const leave = new Button(s, W11 / 2 + 140, 806, 240, 66, STR.clanLeaveConfirm, () => {
       this.close();
       onLeave();
     }, {
@@ -12791,7 +13138,7 @@ var ClanLeaveModal = class extends Modal {
 };
 
 // src/ui/MorePanel.js
-var W11 = BALANCE.screen.width;
+var W12 = BALANCE.screen.width;
 var COLS2 = 3;
 var TW = 212;
 var TH = 196;
@@ -12926,7 +13273,7 @@ function buyNode(id) {
 }
 
 // src/ui/SkillTreePanel.js
-var W12 = BALANCE.screen.width;
+var W13 = BALANCE.screen.width;
 var L2 = BALANCE.layout;
 var VIEW_TOP = 84;
 var VIEW_H = 690 + Math.max(0, BALANCE.layout.tabsY - BALANCE.layout.arenaY - 930);
@@ -12943,13 +13290,13 @@ var SkillTreePanel = class extends Panel {
     this.selected = "start";
     this.hint = txt(scene, 24, 76, STR.treeHint, 16, TXT.dim).setOrigin(0, 0.5);
     this.add(this.hint);
-    this.dragZone = scene.add.rectangle(0, VIEW_TOP, W12, VIEW_H, 461336, 1).setOrigin(0).setInteractive();
+    this.dragZone = scene.add.rectangle(0, VIEW_TOP, W13, VIEW_H, 461336, 1).setOrigin(0).setInteractive();
     this.space = scene.add.container(0, 0);
     this.twinkles = scene.add.container(0, 0);
     this.canvas = scene.add.container(0, 0);
     this.lines = scene.add.graphics();
     this.canvas.add(this.lines);
-    this.viewFrame = frame(scene, 0, VIEW_TOP - 2, W12, VIEW_H + 4, null).setOrigin(0).setStrokeStyle(4, 13145642);
+    this.viewFrame = frame(scene, 0, VIEW_TOP - 2, W13, VIEW_H + 4, null).setOrigin(0).setStrokeStyle(4, 13145642);
     this.add([this.dragZone, this.space, this.twinkles, this.canvas, this.viewFrame]);
     this.nodes = TREE2.map((n) => {
       const color = BRANCH_COLORS[branchOf(n.id)];
@@ -12963,9 +13310,9 @@ var SkillTreePanel = class extends Panel {
       return { n, halo, ring, circle, label };
     });
     const by = VIEW_TOP + VIEW_H + 8;
-    this.add(card(scene, 24, by, W12 - 48, 140, COL.gold));
+    this.add(card(scene, 24, by, W13 - 48, 140, COL.gold));
     this.infoName = txt(scene, 48, by + 28, "", 24, TXT.gold).setOrigin(0, 0.5);
-    this.infoRank = txt(scene, W12 - 48, by + 28, "", 19, TXT.main).setOrigin(1, 0.5);
+    this.infoRank = txt(scene, W13 - 48, by + 28, "", 19, TXT.main).setOrigin(1, 0.5);
     this.infoDesc = txt(scene, 48, by + 64, "", 18, TXT.main).setOrigin(0, 0.5).setWordWrapWidth(400);
     this.infoTotal = txt(scene, 48, by + 100, "", 16, TXT.good).setOrigin(0, 0.5).setWordWrapWidth(400);
     this.buyBtn = new Button(scene, 565, by + 88, 230, 70, "", () => this.doBuy(), {
@@ -12990,7 +13337,7 @@ var SkillTreePanel = class extends Panel {
     if (this.maskGfx) return;
     this.maskGfx = this.scene.make.graphics({ x: 0, y: 0 }, false);
     this.maskGfx.fillStyle(16777215);
-    this.maskGfx.fillRect(0, L2.arenaY + VIEW_TOP, W12, VIEW_H);
+    this.maskGfx.fillRect(0, L2.arenaY + VIEW_TOP, W13, VIEW_H);
     const m = this.maskGfx.createGeometryMask();
     this.canvas.setMask(m);
     this.space.setMask(m);
@@ -13061,7 +13408,7 @@ var SkillTreePanel = class extends Panel {
     }));
   }
   moveCanvas(x, y) {
-    const minX = W12 - 1420;
+    const minX = W13 - 1420;
     const minY = VIEW_TOP + VIEW_H - 1440;
     this.canvas.setPosition(Phaser.Math.Clamp(x, minX, 0), Phaser.Math.Clamp(y, minY, VIEW_TOP));
     const cx = this.canvas.x, cy = this.canvas.y - VIEW_TOP;
@@ -13069,7 +13416,7 @@ var SkillTreePanel = class extends Panel {
     this.twinkles.setPosition(-60 + cx * TWINKLE_PARALLAX, VIEW_TOP - 60 + cy * TWINKLE_PARALLAX);
   }
   centerOn(n) {
-    this.moveCanvas(W12 / 2 - n.x, VIEW_TOP + VIEW_H / 2 - n.y);
+    this.moveCanvas(W13 / 2 - n.x, VIEW_TOP + VIEW_H / 2 - n.y);
   }
   tapNode(id, p) {
     if (this.dragDist > 12) return;
@@ -13130,7 +13477,7 @@ var SkillTreePanel = class extends Panel {
 };
 
 // src/ui/GoalsPanel.js
-var W13 = BALANCE.screen.width;
+var W14 = BALANCE.screen.width;
 var PER_PAGE4 = 5;
 function duration(ms) {
   const m = Math.floor(ms / 6e4);
@@ -13182,7 +13529,7 @@ var GoalsPanel = class extends Panel {
     v.add(this.resetText);
     this.mRows = [0, 1, 2].map((i) => {
       const y2 = 190 + i * 128;
-      const bg = card(s, 24, y2, W13 - 48, 116);
+      const bg = card(s, 24, y2, W14 - 48, 116);
       const text2 = txt(s, 48, y2 + 28, "", 22, TXT.main).setOrigin(0, 0.5);
       const bar = new ProgressBar(s, 48, y2 + 62, 370, 12, COL.gold);
       const prog = txt(s, 430, y2 + 62, "", 17, TXT.dim).setOrigin(0, 0.5);
@@ -13194,7 +13541,7 @@ var GoalsPanel = class extends Panel {
       return { bg, text: text2, bar, prog, reward, btn };
     });
     const y = 190 + 3 * 128 + 6;
-    v.add(card(s, 24, y, W13 - 48, 110, COL.gold));
+    v.add(card(s, 24, y, W14 - 48, 110, COL.gold));
     v.add(txt(s, 48, y + 34, STR.bonusTitle, 24, TXT.gold).setOrigin(0, 0.5));
     v.add(txt(s, 48, y + 76, STR.bonusDesc(D.bonusCages, D.bonusEssence), 17, TXT.main).setOrigin(0, 0.5).setWordWrapWidth(420));
     this.bonusBtn = new Button(s, 590, y + 55, 180, 64, STR.collect, () => {
@@ -13202,14 +13549,14 @@ var GoalsPanel = class extends Panel {
     }, { fontSize: 22 });
     v.add(this.bonusBtn);
     const cy = y + 130;
-    v.add(card(s, 24, cy, W13 - 48, 236, COL.gold));
+    v.add(card(s, 24, cy, W14 - 48, 236, COL.gold));
     v.add(s.add.image(58, cy + 36, "star").setScale(3));
     v.add(txt(s, 84, cy + 36, STR.cmdTitle, 24, TXT.gold).setOrigin(0, 0.5));
-    this.cmdField = txt(s, W13 - 48, cy + 36, "", 19, TXT.main).setOrigin(1, 0.5);
+    this.cmdField = txt(s, W14 - 48, cy + 36, "", 19, TXT.main).setOrigin(1, 0.5);
     this.cmdNext = txt(s, 48, cy + 78, "", 19, TXT.main).setOrigin(0, 0.5);
     this.cmdBar = new ProgressBar(s, 48, cy + 114, 370, 14, COL.gold);
     this.cmdProg = txt(s, 430, cy + 114, "", 17, TXT.dim).setOrigin(0, 0.5);
-    this.cmdTip = txt(s, 48, cy + 184, STR.cmdTip, 17, TXT.dim).setOrigin(0, 0.5).setWordWrapWidth(W13 - 96);
+    this.cmdTip = txt(s, 48, cy + 184, STR.cmdTip, 17, TXT.dim).setOrigin(0, 0.5).setWordWrapWidth(W14 - 96);
     this.cmdBtn = new Button(s, 590, cy + 100, 180, 64, STR.cmdBtn, () => {
       if (economy.claimStarSlot()) this.toast(STR.cmdClaimed(economy.teamSlots));
     }, { fontSize: 22 });
@@ -13245,7 +13592,7 @@ var GoalsPanel = class extends Panel {
     this.aRows = [];
     for (let i = 0; i < PER_PAGE4; i++) {
       const y = 150 + i * 126;
-      const bg = card(s, 24, y, W13 - 48, 116);
+      const bg = card(s, 24, y, W14 - 48, 116);
       const name = txt(s, 48, y + 26, "", 23, TXT.gold).setOrigin(0, 0.5);
       const tier = txt(s, 470, y + 26, "", 17, TXT.dim).setOrigin(1, 0.5);
       const text2 = txt(s, 48, y + 58, "", 18, TXT.main).setOrigin(0, 0.5);
@@ -13260,7 +13607,7 @@ var GoalsPanel = class extends Panel {
       this.aRows.push(row);
     }
     const py = 150 + PER_PAGE4 * 126 + 30;
-    this.pageText = txt(s, W13 / 2, py, "", 22, TXT.dim).setOrigin(0.5);
+    this.pageText = txt(s, W14 / 2, py, "", 22, TXT.dim).setOrigin(0.5);
     v.add([
       new Button(s, 240, py, 120, 54, "<", () => this.turn(-1), { fontSize: 26, color: COL.card, border: COL.border }),
       this.pageText,
@@ -13300,15 +13647,15 @@ var GoalsPanel = class extends Panel {
   // ---------- Desafios: Abismo (temporada), Colosso e recordes ----------
   buildAbyss(s, onDescend, onQuit, onColossus) {
     const v = this.views.abyss;
-    v.add(card(s, 24, 146, W13 - 48, 268, 8010440));
+    v.add(card(s, 24, 146, W14 - 48, 268, 8010440));
     v.add(txt(s, 48, 174, STR.abyssName, 27, "#c8b0ff").setOrigin(0, 0.5));
-    this.abyssEssText = txt(s, W13 - 48, 174, "", 17, "#c8b0ff").setOrigin(1, 0.5);
+    this.abyssEssText = txt(s, W14 - 48, 174, "", 17, "#c8b0ff").setOrigin(1, 0.5);
     v.add(this.abyssEssText);
-    v.add(txt(s, 48, 196, STR.abyssDesc, 17, TXT.main).setWordWrapWidth(W13 - 96));
+    v.add(txt(s, 48, 196, STR.abyssDesc, 17, TXT.main).setWordWrapWidth(W14 - 96));
     this.seasonText = txt(s, 48, 260, "", 18, TXT.gold).setOrigin(0, 0.5);
     this.seasonBestText = txt(s, 48, 288, "", 18, TXT.main).setOrigin(0, 0.5);
     this.seasonPrizeText = txt(s, 48, 316, "", 16, TXT.good).setOrigin(0, 0.5);
-    this.goBtn = new Button(s, W13 / 2, 368, W13 - 120, 64, STR.abyssGo, () => {
+    this.goBtn = new Button(s, W14 / 2, 368, W14 - 120, 64, STR.abyssGo, () => {
       if (economy.mode === "endless") onQuit();
       else onDescend();
     }, {
@@ -13318,13 +13665,13 @@ var GoalsPanel = class extends Panel {
       onDisabledClick: () => s.toast.show(economy.mode !== "campaign" ? STR.busyChallenge : STR.abyssLocked, 2200)
     });
     v.add([this.seasonText, this.seasonBestText, this.seasonPrizeText, this.goBtn]);
-    v.add(card(s, 24, 428, W13 - 48, 268, 14170714));
+    v.add(card(s, 24, 428, W14 - 48, 268, 14170714));
     this.colTitle = txt(s, 48, 456, "", 24, "#ff9aa8").setOrigin(0, 0.5);
-    v.add(txt(s, 48, 478, STR.colossusDesc, 17, TXT.main).setWordWrapWidth(W13 - 96));
+    v.add(txt(s, 48, 478, STR.colossusDesc, 17, TXT.main).setWordWrapWidth(W14 - 96));
     this.colTip = txt(s, 48, 540, "", 16, TXT.good).setOrigin(0, 0.5);
     this.colTries = txt(s, 48, 570, "", 18, TXT.main).setOrigin(0, 0.5);
     this.colBest = txt(s, 48, 598, "", 18, TXT.gold).setOrigin(0, 0.5);
-    this.colBtn = new Button(s, W13 / 2, 650, W13 - 120, 64, STR.colossusGo, () => onColossus(), {
+    this.colBtn = new Button(s, W14 / 2, 650, W14 - 120, 64, STR.colossusGo, () => onColossus(), {
       fontSize: 24,
       color: COL.danger,
       border: COL.dangerBorder,
@@ -13335,7 +13682,7 @@ var GoalsPanel = class extends Panel {
       }
     });
     v.add([this.colTitle, this.colTip, this.colTries, this.colBest, this.colBtn]);
-    v.add(card(s, 24, 710, W13 - 48, 200, COL.gold));
+    v.add(card(s, 24, 710, W14 - 48, 200, COL.gold));
     v.add(txt(s, 48, 734, STR.recordsTitle, 21, TXT.gold).setOrigin(0, 0.5));
     this.recLines = [0, 1, 2, 3].map((i) => {
       const t = txt(s, 48, 766 + i * 30, "", 17, TXT.main).setOrigin(0, 0.5);
@@ -13365,11 +13712,11 @@ var GoalsPanel = class extends Panel {
     const left = this.scene.battle.colossusTriesLeft();
     const C = BALANCE.colossus;
     this.colTitle.setText(STR.colossusTitle(col.name));
-    fit(this.colTip.setText(col.tip), W13 - 96);
+    fit(this.colTip.setText(col.tip), W14 - 96);
     const best = economy.stats.colossusWeekBest;
     const next = C.tiers.find((t) => t > best);
     this.colTries.setText(`${STR.colossusTries(left, C.attemptsPerDay)}  \xB7  ${next ? STR.colossusNext(fmt(next)) : ""}`);
-    fit(this.colTries, W13 - 96);
+    fit(this.colTries, W14 - 96);
     this.colBest.setText(STR.colossusWeekBest(fmt(best)));
     this.colBtn.setEnabled(unlocked && economy.mode === "campaign" && left > 0);
     const powers = economy.heroes.map((h) => statsOf(h).power).sort((a, b) => b - a);
@@ -13380,7 +13727,7 @@ var GoalsPanel = class extends Panel {
       STR.recPower(fmt(powers[0] || 0)),
       STR.recSquad(fmt(squad))
     ];
-    this.recLines.forEach((t, i) => fit(t.setText(lines[i]), W13 - 96));
+    this.recLines.forEach((t, i) => fit(t.setText(lines[i]), W14 - 96));
   }
   // ---------- Álbum ----------
   buildAlbum(s) {
@@ -13425,7 +13772,7 @@ var GoalsPanel = class extends Panel {
         this.albItem.push({ key: `${slot}:${k}`, bg, icon });
       });
     }
-    this.albBonus = txt(s, W13 / 2, 836, "", 18, TXT.good).setOrigin(0.5).setAlign("center").setWordWrapWidth(W13 - 60);
+    this.albBonus = txt(s, W14 / 2, 836, "", 18, TXT.good).setOrigin(0.5).setAlign("center").setWordWrapWidth(W14 - 60);
     v.add(this.albBonus);
   }
   refreshAlbum() {
@@ -13458,7 +13805,7 @@ var GoalsPanel = class extends Panel {
   spotlight(kind) {
     const y = kind === "colossus" ? 428 : 146;
     const s = this.scene;
-    const r = s.add.rectangle(24, y, W13 - 48, 268).setOrigin(0).setStrokeStyle(6, 16747176).setAlpha(0);
+    const r = s.add.rectangle(24, y, W14 - 48, 268).setOrigin(0).setStrokeStyle(6, 16747176).setAlpha(0);
     this.views.abyss.add(r);
     s.tweens.add({ targets: r, alpha: 1, duration: 260, yoyo: true, repeat: 2, delay: 200, onComplete: () => r.destroy() });
   }
@@ -13485,16 +13832,16 @@ var GoalsPanel = class extends Panel {
 };
 
 // src/ui/Intro.js
-var W14 = BALANCE.screen.width;
+var W15 = BALANCE.screen.width;
 var TitleOverlay = class extends Modal {
   constructor(scene, onPlay) {
     super(scene, 600, 0.78);
     const s = scene;
-    const title = txt(s, W14 / 2, 360, STR.gameTitle, 76, TXT.gold).setOrigin(0.5).setStroke("#12081c", 14);
-    const sub = txt(s, W14 / 2, 440, STR.gameSubtitle, 22, TXT.main).setOrigin(0.5);
-    const heroes = [0, 1, 2].map((i) => setHeroPortrait(s.add.sprite(W14 / 2 + (i - 1) * 130, 590, "hero0_down_0"), { palette: [0, 5, 1][i], rarity: 2, role: ["support", "attacker", "collector"][i] }).setScale(9));
-    const bomb = s.add.image(W14 / 2, 735, "ui_bomb").setScale(6);
-    const btn = new Button(s, W14 / 2, 900, 380, 110, STR.playBtn, () => {
+    const title = txt(s, W15 / 2, 360, STR.gameTitle, 76, TXT.gold).setOrigin(0.5).setStroke("#12081c", 14);
+    const sub = txt(s, W15 / 2, 440, STR.gameSubtitle, 22, TXT.main).setOrigin(0.5);
+    const heroes = [0, 1, 2].map((i) => setHeroPortrait(s.add.sprite(W15 / 2 + (i - 1) * 130, 590, "hero0_down_0"), { palette: [0, 5, 1][i], rarity: 2, role: ["support", "attacker", "collector"][i] }).setScale(9));
+    const bomb = s.add.image(W15 / 2, 735, "ui_bomb").setScale(6);
+    const btn = new Button(s, W15 / 2, 900, 380, 110, STR.playBtn, () => {
       this.close();
       onPlay();
     }, { fontSize: 40 });
@@ -13520,12 +13867,12 @@ var TipsModal = class extends Modal {
   constructor(scene) {
     super(scene, 590, 0.7);
     const s = scene;
-    this.card = frame(s, W14 / 2, 640, W14 - 100, 420, COL.panel).setStrokeStyle(5, COL.gold);
+    this.card = frame(s, W15 / 2, 640, W15 - 100, 420, COL.panel).setStrokeStyle(5, COL.gold);
     this.card.setInteractive();
-    this.step = txt(s, W14 / 2, 470, "", 18, TXT.dim).setOrigin(0.5);
-    this.title = txt(s, W14 / 2, 520, "", 32, TXT.gold).setOrigin(0.5);
-    this.body = txt(s, W14 / 2, 630, "", 21, TXT.main).setOrigin(0.5).setAlign("center").setWordWrapWidth(W14 - 180);
-    this.btn = new Button(s, W14 / 2, 780, 320, 76, "", () => this.next(), { fontSize: 26 });
+    this.step = txt(s, W15 / 2, 470, "", 18, TXT.dim).setOrigin(0.5);
+    this.title = txt(s, W15 / 2, 520, "", 32, TXT.gold).setOrigin(0.5);
+    this.body = txt(s, W15 / 2, 630, "", 21, TXT.main).setOrigin(0.5).setAlign("center").setWordWrapWidth(W15 - 180);
+    this.btn = new Button(s, W15 / 2, 780, 320, 76, "", () => this.next(), { fontSize: 26 });
     this.add([this.card, this.step, this.title, this.body, this.btn]);
   }
   show(tips, onDone) {
@@ -13680,7 +14027,7 @@ function collect(i) {
 }
 
 // src/ui/ExpeditionPicker.js
-var W15 = BALANCE.screen.width;
+var W16 = BALANCE.screen.width;
 var PER_PAGE5 = 6;
 var ROW_H3 = 118;
 var ExpeditionPicker = class extends Modal {
@@ -13688,16 +14035,16 @@ var ExpeditionPicker = class extends Modal {
     super(scene, 360);
     const s = scene;
     this.page = 0;
-    this.panel = frame(s, 40, 150, W15 - 80, 1e3, COL.panel).setOrigin(0).setStrokeStyle(4, COL.gold);
+    this.panel = frame(s, 40, 150, W16 - 80, 1e3, COL.panel).setOrigin(0).setStrokeStyle(4, COL.gold);
     this.panel.setInteractive();
     this.title = txt(s, 70, 200, STR.expPickTitle, 28, TXT.gold).setOrigin(0, 0.5);
-    this.closeBtn = new Button(s, W15 - 130, 200, 140, 56, STR.close, () => this.close(), { fontSize: 20, color: COL.card, border: COL.border });
-    this.empty = txt(s, W15 / 2, 560, STR.expNoHeroes, 21, TXT.dim).setOrigin(0.5).setAlign("center").setWordWrapWidth(W15 - 160);
+    this.closeBtn = new Button(s, W16 - 130, 200, 140, 56, STR.close, () => this.close(), { fontSize: 20, color: COL.card, border: COL.border });
+    this.empty = txt(s, W16 / 2, 560, STR.expNoHeroes, 21, TXT.dim).setOrigin(0.5).setAlign("center").setWordWrapWidth(W16 - 160);
     this.add([this.panel, this.title, this.closeBtn, this.empty]);
     this.rows = [];
     for (let i = 0; i < PER_PAGE5; i++) {
       const y = 250 + i * ROW_H3;
-      const bg = frame(s, 64, y, W15 - 128, ROW_H3 - 10, COL.card).setOrigin(0).setStrokeStyle(3, COL.border);
+      const bg = frame(s, 64, y, W16 - 128, ROW_H3 - 10, COL.card).setOrigin(0).setStrokeStyle(3, COL.border);
       const portrait = s.add.sprite(104, y + 40, "hero0_down_0").setScale(3);
       const name = txt(s, 140, y + 24, "", 20, TXT.main).setOrigin(0, 0.5);
       const power = txt(s, 140, y + 50, "", 16, TXT.gold).setOrigin(0, 0.5);
@@ -13719,7 +14066,7 @@ var ExpeditionPicker = class extends Modal {
       this.add([bg, portrait, name, power, ...row.btns]);
       this.rows.push(row);
     }
-    this.pageText = txt(s, W15 / 2, 1095, "", 22, TXT.dim).setOrigin(0.5);
+    this.pageText = txt(s, W16 / 2, 1095, "", 22, TXT.dim).setOrigin(0.5);
     this.prevBtn = new Button(s, 240, 1095, 120, 54, "<", () => this.turn(-1), { fontSize: 26, color: COL.card, border: COL.border });
     this.nextBtn = new Button(s, 480, 1095, 120, 54, ">", () => this.turn(1), { fontSize: 26, color: COL.card, border: COL.border });
     this.add([this.pageText, this.prevBtn, this.nextBtn]);
@@ -13759,243 +14106,6 @@ var ExpeditionPicker = class extends Modal {
       r.power.setText(STR.powerShort(fmt(statsOf(h).power)));
       r.btns.forEach((b) => b.setLabel(`${STR.expHours(b.hours)} \xB7 ${fmt(previewReward(h, b.hours).gold)}`));
     });
-  }
-};
-
-// src/ui/ItemDetail.js
-var W16 = BALANCE.screen.width;
-var ItemDetail = class extends Modal {
-  constructor(scene) {
-    super(scene, 350);
-    const s = scene;
-    this.item = null;
-    this.panel = frame(s, 40, 150, W16 - 80, 990, COL.panel).setOrigin(0).setStrokeStyle(4, COL.border);
-    this.panel.setInteractive();
-    this.header = txt(s, 70, 200, "", 26, TXT.gold).setOrigin(0, 0.5);
-    this.closeBtn = new Button(s, W16 - 130, 200, 140, 56, STR.close, () => this.close(), {
-      fontSize: 20,
-      color: COL.card,
-      border: COL.border
-    });
-    this.glow = s.add.circle(W16 / 2, 320, 78, 16777215, 0.15);
-    this.icon = s.add.image(W16 / 2, 320, "item_ring_0").setScale(10);
-    this.title = txt(s, W16 / 2, 420, "", 32, TXT.main).setOrigin(0.5);
-    this.sub = txt(s, W16 / 2, 458, "", 20, TXT.main).setOrigin(0.5);
-    this.stars = new Stars(s, W16 / 2 - 41, 490, 3);
-    this.lockBtn = new Button(s, W16 - 290, 200, 150, 56, STR.lock, () => this.doLock(), {
-      fontSize: 19,
-      color: COL.card,
-      border: COL.border
-    });
-    this.lockIcon = s.add.image(W16 / 2 + 70, 270, "icon_lock").setScale(4);
-    this.add([this.panel, this.header, this.closeBtn, this.lockBtn, this.glow, this.icon, this.lockIcon, this.title, this.sub, this.stars]);
-    this.cmpBg = frame(s, W16 / 2, 530, W16 - 160, 50, 1182238, 0.85).setStrokeStyle(3, 16777215);
-    this.cmpArrow = s.add.triangle(118, 530, 0, 18, 9, 0, 18, 18, 16777215);
-    this.cmpText = txt(s, W16 / 2 + 10, 520, "", 21, TXT.main, true).setOrigin(0.5);
-    this.cmpSub = txt(s, W16 / 2 + 10, 543, "", 15, TXT.dim).setOrigin(0.5);
-    this.add([this.cmpBg, this.cmpArrow, this.cmpText, this.cmpSub]);
-    this.statLines = [0, 1, 2, 3].map((i) => {
-      const t = txt(s, W16 / 2, 582 + i * 32, "", 22, TXT.main).setOrigin(0.5);
-      this.add(t);
-      return t;
-    });
-    this.setTitle = txt(s, W16 / 2, 705, "", 20, TXT.main).setOrigin(0.5);
-    this.setB2 = txt(s, W16 / 2, 737, "", 18, TXT.dim).setOrigin(0.5);
-    this.setB4 = txt(s, W16 / 2, 765, "", 18, TXT.dim).setOrigin(0.5);
-    this.equipped = txt(s, W16 / 2, 804, "", 19, TXT.dim).setOrigin(0.5);
-    this.add([this.setTitle, this.setB2, this.setB4, this.equipped]);
-    this.salvBg = frame(s, 70, 838, W16 - 140, 104, 1182238, 0.85).setOrigin(0).setStrokeStyle(2, 8016920);
-    this.salvTitle = txt(s, W16 / 2, 862, STR.salvageGets, 16, "#e2c88a", true).setOrigin(0.5);
-    this.salvGoldIcon = s.add.image(0, 908, "coin");
-    this.salvGold = txt(s, 0, 908, "", 22, TXT.gold, true).setOrigin(0, 0.5);
-    this.salvOreIcon = s.add.image(0, 908, "ore_0");
-    this.salvOre = txt(s, 0, 908, "", 22, TXT.main, true).setOrigin(0, 0.5);
-    this.add([this.salvBg, this.salvTitle, this.salvGoldIcon, this.salvGold, this.salvOreIcon, this.salvOre]);
-    this.salvageBtn = new Button(s, W16 / 2, 996, W16 - 140, 66, STR.salvageAsk, () => this.askSalvage(), {
-      fontSize: 22,
-      color: COL.danger,
-      border: COL.dangerBorder,
-      onDisabledClick: () => scene.toast.show(STR.salvageLocked, 1800)
-    });
-    this.equipBtn = new Button(s, W16 / 2, 1076, W16 - 140, 60, "", () => this.doEquip(), {
-      fontSize: 20,
-      color: COL.btn,
-      border: COL.btnBorder
-    });
-    this.revealAllBtn = new Button(s, W16 / 2, 1076, W16 - 140, 60, "", () => this.scene.doRevealAll(), {
-      fontSize: 20,
-      color: COL.btn,
-      border: COL.btnBorder
-    });
-    this.add([this.salvageBtn, this.equipBtn, this.revealAllBtn]);
-    this.confirm = new SalvageConfirm(scene, () => this.doSalvage());
-  }
-  // Com quem comparar: o herói do Inventário, o dono do item ou o 1º da equipe ativa.
-  compareHero(it) {
-    if (this.equipHero) return this.equipHero;
-    const inv = this.scene.panels?.inventory;
-    if (inv?.isOpen) return inv.hero();
-    return economy.equippedBy(it.uid) || economy.teamMembers(economy.activeTeam)[0] || economy.heroes[0] || null;
-  }
-  refreshCompare(it) {
-    const h = this.compareHero(it);
-    const c = compareToEquipped(it, h);
-    const show = !!c;
-    [this.cmpBg, this.cmpArrow, this.cmpText, this.cmpSub].forEach((o) => o.setVisible(show));
-    if (!show) return;
-    const tint = CMP_TINT[c.verdict];
-    this.cmpBg.setStrokeStyle(3, tint);
-    this.cmpText.setText(cmpLong(c)).setColor(cmpColor(c));
-    fit(this.cmpText, W16 - 260);
-    const up = c.verdict === "better" || c.verdict === "empty";
-    const down = c.verdict === "worse";
-    this.cmpArrow.setVisible(up || down).setFillStyle(tint).setAngle(down ? 180 : 0);
-    const sub = c.current ? STR.cmpVs(c.hero.name, itemTitle(c.current)) : STR.cmpFor(c.hero.name);
-    fit(this.cmpSub.setText(sub), W16 - 260);
-  }
-  // Equipar no herói escolhido no Inventário (no espaço certo; anel vai no espaço livre).
-  doEquip() {
-    const h = this.equipHero;
-    const it = this.item;
-    if (!h || !it) return;
-    const slots = GEAR_SLOTS.filter((g) => g.type === it.slot);
-    const key = (slots.find((g) => !h.gear?.[g.key]) || slots[0])?.key;
-    if (!key) return;
-    economy.equip(h, it, key);
-    this.scene.toast.show(STR.equippedNow(h.name), 1400);
-    this.close();
-  }
-  show(item, header = "", { equipHero = null, fromReveal = false } = {}) {
-    this.item = item;
-    this.equipHero = equipHero;
-    this.fromReveal = fromReveal;
-    this.headerLabel = header;
-    this.refresh();
-    this.open();
-    const rgb2 = Phaser.Display.Color.IntegerToRGB(RARITY_COLORS[item.rarity]);
-    if (header) this.scene.cameras.main.flash(220, rgb2.r, rgb2.g, rgb2.b);
-  }
-  refresh() {
-    const it = this.item;
-    if (!it || !economy.itemByUid(it.uid)) {
-      if (this.isOpen) this.close();
-      return;
-    }
-    this.header.setText(this.headerLabel || "");
-    this.refreshCompare(it);
-    const owner0 = economy.equippedBy(it.uid);
-    const canEquip = this.equipHero && (!owner0 || owner0.uid !== this.equipHero.uid);
-    const wear = canWear(it, this.equipHero);
-    this.equipBtn.setVisible(!!canEquip);
-    if (canEquip) {
-      fit(this.equipBtn.setLabel(wear ? STR.equipOn(this.equipHero.name) : STR.exOnly(itemClass(it).name)).label, W16 - 180);
-      this.equipBtn.setEnabled(wear);
-    }
-    const left = economy.sealed.length;
-    const showAll = this.fromReveal && !canEquip && left > 0 && premiumActive();
-    this.revealAllBtn.setVisible(showAll);
-    if (showAll) this.revealAllBtn.setLabel(STR.revealAllBtn(left));
-    this.icon.setTexture(itemIcon(it));
-    this.glow.setFillStyle(RARITY_COLORS[it.rarity], it.rarity > 0 ? 0.3 : 0.12);
-    fit(this.title.setText(itemTitle(it)), W16 - 140);
-    fit(this.sub.setText(itemSubtitle(it)).setColor(RARITY_TEXT[it.rarity]), W16 - 140);
-    this.stars.setCount(it.stars);
-    const lines = itemStatLines(it);
-    this.statLines.forEach((t, i) => {
-      const l = lines[i];
-      t.setText(l ? l.text : "").setColor(l && l.main ? TXT.gold : TXT.main);
-    });
-    const owner = economy.equippedBy(it.uid);
-    if (it.set) {
-      const set = SETS[it.set];
-      const n = owner ? setCounts(economy.gearOf(owner))[it.set] || 0 : 0;
-      const [b2, b4] = setBonusLines(it.set);
-      this.setTitle.setText(STR.setLine(set.name, n)).setColor(set.color);
-      this.setB2.setText(b2).setColor(n >= 2 ? TXT.good : TXT.dim);
-      this.setB4.setText(b4).setColor(n >= 4 ? TXT.good : TXT.dim);
-    } else {
-      [this.setTitle, this.setB2, this.setB4].forEach((t) => t.setText(""));
-    }
-    fit(this.equipped.setText(`${owner ? STR.equippedOn(owner.name) : STR.notEquipped} \xB7 ${it.tradable === false ? STR.notTradable : STR.tradable}`), W16 - 140);
-    this.lockBtn.setLabel(it.locked ? STR.unlock : STR.lock).setColors(it.locked ? COL.active : COL.card, it.locked ? COL.activeBorder : COL.border);
-    this.lockIcon.setVisible(!!it.locked);
-    this.salvageBtn.setEnabled(!it.locked);
-    this.refreshSalvage(it);
-  }
-  // O que o desmonte rende, centralizado na caixa: [moeda] +N ouro   [minério] +N Nome
-  refreshSalvage(it) {
-    const v = salvageValue(it);
-    this.salvGold.setText(STR.salvageGold(fmt(v.gold)));
-    this.salvOre.setText(STR.salvageOre(v.minerals, WORLDS[v.world].mineral.name));
-    this.salvGoldIcon.setTexture("coin");
-    this.salvGoldIcon.setScale(40 / this.salvGoldIcon.height);
-    this.salvOreIcon.setTexture(`ore_${v.world}`).setDisplaySize(40, 40);
-    const wGold = 46 + this.salvGold.width, wOre = 46 + this.salvOre.width, gap = 36;
-    let x = W16 / 2 - (wGold + gap + wOre) / 2;
-    this.salvGoldIcon.setX(x + 20);
-    this.salvGold.setX(x + 46);
-    x += wGold + gap;
-    this.salvOreIcon.setX(x + 20);
-    this.salvOre.setX(x + 46);
-  }
-  doLock() {
-    const locked = toggleItemLock(this.item);
-    this.scene.toast.show(locked ? STR.lockedMsg : STR.unlockedMsg, 1800);
-    this.refresh();
-  }
-  askSalvage() {
-    const it = this.item;
-    if (!it || it.locked) return;
-    this.confirm.show(it, salvageValue(it), economy.equippedBy(it.uid));
-  }
-  doSalvage() {
-    const it = this.item;
-    const v = it && salvage(it);
-    if (!v) return;
-    this.close();
-    const ui = this.scene;
-    ui.cameras.main.flash(160, 255, 200, 120);
-    ui.rewardModal.show({
-      top: { icon: itemIcon(it) },
-      ribbon: "red",
-      title: STR.salvagedTitle,
-      subtitle: itemTitle(it),
-      items: [
-        { icon: "coin", text: STR.salvageGold(fmt(v.gold)), color: TXT.gold },
-        { icon: `ore_${v.world}`, text: STR.salvageOre(v.minerals, WORLDS[v.world].mineral.name), color: TXT.main }
-      ]
-    });
-  }
-};
-var SalvageConfirm = class extends Modal {
-  constructor(scene, onYes) {
-    super(scene, 380, 0.6);
-    const s = scene;
-    const TOP7 = 420, H3 = 470;
-    this.add(frame(s, W16 / 2, TOP7 + H3 / 2, W16 - 120, H3, COL.panel).setStrokeStyle(4, COL.dangerBorder).setInteractive());
-    this.add(txt(s, W16 / 2, TOP7 + 46, STR.salvageConfirmTitle, 28, "#ff8a7a", true).setOrigin(0.5).setStroke("#12081c", 5));
-    this.icon = s.add.image(W16 / 2, TOP7 + 126, "item_ring_0").setScale(6.5);
-    this.name = txt(s, W16 / 2, TOP7 + 196, "", 22, TXT.main, true).setOrigin(0.5);
-    this.gets = txt(s, W16 / 2, TOP7 + 240, "", 20, TXT.gold, true).setOrigin(0.5);
-    this.warn = txt(s, W16 / 2, TOP7 + 280, "", 17, "#ffb070", true).setOrigin(0.5, 0).setAlign("center").setWordWrapWidth(W16 - 200);
-    this.add([this.icon, this.name, this.gets, this.warn]);
-    this.add(new Button(s, W16 / 2 - 128, TOP7 + H3 - 66, 220, 70, STR.cancel, () => this.close(), { fontSize: 22, color: COL.card, border: COL.border }));
-    this.add(new Button(s, W16 / 2 + 128, TOP7 + H3 - 66, 220, 70, STR.salvageYes, () => {
-      this.close();
-      onYes();
-    }, {
-      fontSize: 22,
-      color: COL.danger,
-      border: COL.dangerBorder
-    }));
-    this.backdrop.on("pointerup", () => this.close());
-  }
-  show(it, v, owner) {
-    this.icon.setTexture(itemIcon(it));
-    fit(this.name.setText(itemTitle(it)).setColor(RARITY_TEXT[it.rarity]), W16 - 200);
-    fit(this.gets.setText(STR.salvageGetsLine(fmt(v.gold), v.minerals, WORLDS[v.world].mineral.name)), W16 - 200);
-    this.warn.setText(owner ? STR.salvageWarnEquipped(owner.name) : STR.salvageWarn);
-    this.open();
   }
 };
 
@@ -14440,11 +14550,11 @@ function badgeSlot(scene, container, h) {
 
 // src/ui/ProfileModal.js
 var W17 = BALANCE.screen.width;
-var X03 = 36;
+var X04 = 36;
 var Y0 = 40;
 var WW2 = W17 - 72;
-var WH2 = 1196;
-var IX = X03 + 40;
+var WH3 = 1196;
+var IX = X04 + 40;
 var IW = WW2 - 80;
 var PLATE_Y = Y0 + 166;
 var SUB_Y2 = Y0 + 220;
@@ -14456,7 +14566,7 @@ var CARD_W = STAT_W;
 var CARD_H4 = 224;
 var SLOT2 = 106;
 var SLOT_STEP = (IW - SLOT2) / 4;
-var ART3 = ["window", "stat", "card", "slot", "desc", "pedestal"];
+var ART4 = ["window", "stat", "card", "slot", "desc", "pedestal"];
 var KEY2 = (n) => `pf_${n}`;
 var fmtDur = (sec) => {
   const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60);
@@ -14472,14 +14582,14 @@ var ProfileModal = class extends Modal {
   }
   ensureArt(cb) {
     const s = this.scene;
-    const missing = ART3.filter((n) => !s.textures.exists(KEY2(n)));
+    const missing = ART4.filter((n) => !s.textures.exists(KEY2(n)));
     if (!missing.length) {
       cb();
       return;
     }
     missing.forEach((n) => s.load.image(KEY2(n), `assets/ui/profile/${n}.png`));
     s.load.once("complete", () => {
-      ART3.forEach((n) => s.textures.exists(KEY2(n)) && s.textures.get(KEY2(n)).setFilter(Phaser.Textures.FilterMode.LINEAR));
+      ART4.forEach((n) => s.textures.exists(KEY2(n)) && s.textures.get(KEY2(n)).setFilter(Phaser.Textures.FilterMode.LINEAR));
       cb();
     });
     s.load.start();
@@ -14488,7 +14598,7 @@ var ProfileModal = class extends Modal {
     if (this.built) return;
     this.built = true;
     const s = this.scene;
-    this.add(nine(s, KEY2("window"), X03, Y0, WW2, WH2, 90, 90, 150, 90, 1));
+    this.add(nine(s, KEY2("window"), X04, Y0, WW2, WH3, 90, 90, 150, 90, 1));
     if (s.textures.exists("rk_footer")) {
       const t = s.textures.get("rk_footer").getSourceImage();
       const k = 92 / t.height;
@@ -14557,7 +14667,7 @@ var ProfileModal = class extends Modal {
     this.iLines = [0, 1, 2, 3, 4, 5].map((k) => hp(txt(s, tl + k % 2 * (this.textW / 2 + 6), iy + 77 + Math.floor(k / 2) * 21, "", 14, TXT.main).setOrigin(0, 0.5)));
     this.msg = txt(s, W17 / 2, GRID_Y + 200, "", 22, "#d8c8f0").setOrigin(0.5).setAlign("center").setWordWrapWidth(IW - 40);
     this.add(this.msg);
-    this.add(new Button(s, W17 / 2, Y0 + WH2 - 44, 240, 62, STR.close, () => this.close(), { fontSize: 23, color: COL.card, border: COL.border }));
+    this.add(new Button(s, W17 / 2, Y0 + WH3 - 44, 240, 62, STR.close, () => this.close(), { fontSize: 23, color: COL.card, border: COL.border }));
   }
   // id do jogador, apelido, texto da posição no ranking aberto e os selos dele
   show(id, nick, posText, badges = []) {
@@ -14670,7 +14780,7 @@ var ProfileModal = class extends Modal {
 
 // src/ui/RankingPanel.js
 var W18 = BALANCE.screen.width;
-var ART4 = ["bg", "banner", "podium", "medal_gold", "medal_silver", "medal_bronze", "crown", "row", "row_me", "footer"];
+var ART5 = ["bg", "banner", "podium", "medal_gold", "medal_silver", "medal_bronze", "crown", "row", "row_me", "footer"];
 var KEY3 = (n) => `rk_${n}`;
 var LIST_Y2 = 688;
 var ROW_H4 = 50;
@@ -14704,7 +14814,7 @@ var RankingPanel = class extends Panel {
   // A arte da tela só é baixada na primeira vez que o ranking abre.
   ensureArt(cb) {
     const s = this.scene;
-    const missing = ART4.filter((n) => !s.textures.exists(KEY3(n)));
+    const missing = ART5.filter((n) => !s.textures.exists(KEY3(n)));
     if (!this.triedBadges) {
       this.triedBadges = true;
       BADGE_ART.filter((n) => !s.textures.exists(badgeKey(n))).forEach((n) => missing.push(n));
@@ -14715,7 +14825,7 @@ var RankingPanel = class extends Panel {
     }
     missing.forEach((n) => s.load.image(KEY3(n), `assets/ui/ranking/${n}.${n === "bg" ? "jpg" : "png"}`));
     s.load.once("complete", () => {
-      ART4.forEach((n) => s.textures.exists(KEY3(n)) && s.textures.get(KEY3(n)).setFilter(Phaser.Textures.FilterMode.LINEAR));
+      ART5.forEach((n) => s.textures.exists(KEY3(n)) && s.textures.get(KEY3(n)).setFilter(Phaser.Textures.FilterMode.LINEAR));
       cb();
     });
     s.load.start();
@@ -15892,7 +16002,7 @@ var SEASON_LAYOUT = { "season": [640, 640], "medal": [150, 722, 62], "bar": [250
 // src/ui/SeasonPassModal.js
 var W24 = BALANCE.screen.width;
 var CY2 = 640;
-var ART5 = "season_window";
+var ART6 = "season_window";
 var PARTS = "season_parts";
 var ART_W = 640;
 var ART_H = 1010;
@@ -15932,12 +16042,12 @@ var SeasonPassModal = class extends Modal {
   }
   load() {
     const s = this.scene;
-    const ready = () => s.textures.exists(ART5) && s.textures.exists(PARTS);
+    const ready = () => s.textures.exists(ART6) && s.textures.exists(PARTS);
     if (ready()) {
       this.build();
       return;
     }
-    if (!s.textures.exists(ART5)) s.load.image(ART5, "assets/ui/season_window.webp");
+    if (!s.textures.exists(ART6)) s.load.image(ART6, "assets/ui/season_window.webp");
     if (!s.textures.exists(PARTS)) s.load.image(PARTS, "assets/ui/season_parts.png");
     s.load.once("complete", () => {
       if (ready()) this.build();
@@ -15947,14 +16057,14 @@ var SeasonPassModal = class extends Modal {
   build() {
     if (this.art) return;
     const s = this.scene;
-    s.textures.get(ART5).setFilter(Phaser.Textures.FilterMode.LINEAR);
+    s.textures.get(ART6).setFilter(Phaser.Textures.FilterMode.LINEAR);
     const pt = s.textures.get(PARTS);
     pt.setFilter(Phaser.Textures.FilterMode.LINEAR);
     for (const [name, [x, y, w, h]] of Object.entries(SEASON_PARTS)) if (!pt.has(name)) pt.add(name, 0, x, y, w, h);
-    this.art = s.add.image(W24 / 2, CY2, ART5).setDisplaySize(ART_W, ART_H).setInteractive();
+    this.art = s.add.image(W24 / 2, CY2, ART6).setDisplaySize(ART_W, ART_H).setInteractive();
     this.add(this.art);
     s.time.delayedCall(300, () => {
-      if (!this.visible) freeArt(s, ART5, this.art);
+      if (!this.visible) freeArt(s, ART6, this.art);
     });
     const style = (size, color, stroke = "#12081c", st = 6) => ({ fontFamily: FONT, fontSize: fs(size), color, stroke, strokeThickness: st });
     const [sx, sy] = at(...L5.season);
@@ -16104,17 +16214,17 @@ var SeasonPassModal = class extends Modal {
   close() {
     super.close();
     this.scene.time.delayedCall(250, () => {
-      if (!this.visible) freeArt(this.scene, ART5, this.art);
+      if (!this.visible) freeArt(this.scene, ART6, this.art);
     });
   }
   show() {
     ensurePass();
-    if (this.art) restoreArt(this.scene, ART5, "assets/ui/season_window.webp", this.art, ART_W, ART_H);
+    if (this.art) restoreArt(this.scene, ART6, "assets/ui/season_window.webp", this.art, ART_W, ART_H);
     this.open();
     if (!this.art) return;
     this.refresh();
     this.focusCurrent();
-    if (this.art.texture.key !== ART5) return;
+    if (this.art.texture.key !== ART6) return;
     const sx = ART_W / this.art.width, sy = ART_H / this.art.height;
     this.art.setScale(sx * 0.94, sy * 0.94);
     this.scene.tweens.add({ targets: this.art, scaleX: sx, scaleY: sy, duration: 260, ease: "Back.easeOut" });
@@ -16149,7 +16259,7 @@ var SeasonPassModal = class extends Modal {
         c.mark.setFrame(st === "claimed" ? "check" : "lock").setDisplaySize(34, 34);
       }
     });
-    const n = claimableCount2();
+    const n = claimableCount();
     this.allLabel.setText(STR.passCollectAll(n)).setAlpha(n ? 1 : 0.6);
     this.eliteLabel.setText(economy.pass.elite ? STR.passEliteOn : STR.passBuyElite(P3.priceLabel));
     this.shine.setVisible(!economy.pass.elite);
@@ -16292,7 +16402,7 @@ var LoginModal = class extends Modal {
 // src/ui/PremiumModal.js
 var W26 = BALANCE.screen.width;
 var CY3 = 640;
-var ART6 = "premium_window";
+var ART7 = "premium_window";
 var ART_W2 = 640;
 var ART_H2 = 1010;
 var ART_X2 = 40;
@@ -16336,20 +16446,20 @@ var PremiumModal = class extends Modal {
   }
   loadArt() {
     const s = this.scene;
-    if (s.textures.exists(ART6)) {
+    if (s.textures.exists(ART7)) {
       this.buildArt();
       return;
     }
-    s.load.image(ART6, "assets/ui/premium_window.webp");
-    s.load.once(`filecomplete-image-${ART6}`, () => this.buildArt());
+    s.load.image(ART7, "assets/ui/premium_window.webp");
+    s.load.once(`filecomplete-image-${ART7}`, () => this.buildArt());
     s.load.start();
   }
   buildArt() {
     if (this.art) return;
     const s = this.scene;
-    s.textures.get(ART6).setFilter(Phaser.Textures.FilterMode.LINEAR);
+    s.textures.get(ART7).setFilter(Phaser.Textures.FilterMode.LINEAR);
     this.fallback.setVisible(false);
-    this.art = s.add.image(W26 / 2, CY3, ART6).setDisplaySize(ART_W2, ART_H2).setInteractive();
+    this.art = s.add.image(W26 / 2, CY3, ART7).setDisplaySize(ART_W2, ART_H2).setInteractive();
     this.add(this.art);
     const mg = s.make.graphics({ x: 0, y: BALANCE.layout.modalDY || 0 }, false);
     mg.fillStyle(16777215).fillRoundedRect(ART_X2 + 12, ART_Y2 + 12, ART_W2 - 24, 290, 20);
@@ -16391,19 +16501,19 @@ var PremiumModal = class extends Modal {
     });
     this.add([this.status, this.btnLabel, this.note, btnHit, closeHit]);
     this.refresh();
-    if (!this.visible) freeArt(s, ART6, this.art);
+    if (!this.visible) freeArt(s, ART7, this.art);
   }
   close() {
     super.close();
     this.scene.time.delayedCall(250, () => {
-      if (!this.visible) freeArt(this.scene, ART6, this.art);
+      if (!this.visible) freeArt(this.scene, ART7, this.art);
     });
   }
   show() {
-    if (this.art) restoreArt(this.scene, ART6, "assets/ui/premium_window.webp", this.art, ART_W2, ART_H2);
+    if (this.art) restoreArt(this.scene, ART7, "assets/ui/premium_window.webp", this.art, ART_W2, ART_H2);
     this.refresh();
     this.open();
-    if (this.art && this.art.texture.key === ART6) {
+    if (this.art && this.art.texture.key === ART7) {
       const sx = ART_W2 / this.art.width, sy = ART_H2 / this.art.height;
       this.art.setScale(sx * 0.94, sy * 0.94);
       this.scene.tweens.add({ targets: this.art, scaleX: sx, scaleY: sy, duration: 260, ease: "Back.easeOut" });
@@ -16444,12 +16554,12 @@ function tradeMineral(from, to, lots) {
 var W27 = BALANCE.screen.width;
 var TOP3 = 96;
 var BOTTOM = 1200;
-var X04 = 54;
-var XW2 = W27 - 108;
+var X05 = 54;
+var XW3 = W27 - 108;
 var RED2 = 14170714;
 var PINK = 16747176;
 var PINK_T = "#ff8aa8";
-var STROKE4 = "#14061a";
+var STROKE5 = "#14061a";
 var CARD_Y4 = 614;
 var CARD_H6 = 128;
 var CARD_GAP2 = 12;
@@ -16469,7 +16579,7 @@ var MythShardModal = class extends Modal {
     this.nav = nav;
     this.fx = [];
     this.add(frame(s, W27 / 2, (TOP3 + BOTTOM) / 2, W27 - 48, BOTTOM - TOP3, 1706006).setStrokeStyle(5, RED2).setInteractive());
-    this.add(s.add.text(W27 / 2, TOP3 + 50, STR.mythWinTitle, { fontFamily: TITLE_FONT, fontSize: fs(32), color: PINK_T }).setOrigin(0.5).setStroke(STROKE4, 8));
+    this.add(s.add.text(W27 / 2, TOP3 + 50, STR.mythWinTitle, { fontFamily: TITLE_FONT, fontSize: fs(32), color: PINK_T }).setOrigin(0.5).setStroke(STROKE5, 8));
     const EY = TOP3 + 156;
     this.rays = s.add.graphics({ x: W27 / 2, y: EY });
     this.rays.fillStyle(RED2, 0.22);
@@ -16483,30 +16593,30 @@ var MythShardModal = class extends Modal {
     this.sparks = Array.from({ length: 7 }, () => s.add.circle(W27 / 2, EY, 3, 16765148, 0));
     this.add([this.rays, this.glow, this.glow2, this.shard, ...this.sparks]);
     this.EY = EY;
-    this.count = txt(s, W27 / 2, TOP3 + 254, "", 34, TXT.main, true).setOrigin(0.5).setStroke(STROKE4, 6);
-    const BW = XW2 - 60, BX = W27 / 2 - BW / 2, BY = TOP3 + 296;
+    this.count = txt(s, W27 / 2, TOP3 + 254, "", 34, TXT.main, true).setOrigin(0.5).setStroke(STROKE5, 6);
+    const BW = XW3 - 60, BX = W27 / 2 - BW / 2, BY = TOP3 + 296;
     this.barBg = s.add.rectangle(BX, BY, BW, 26, 2756130).setOrigin(0, 0.5).setStrokeStyle(3, RED2);
     this.bar = s.add.rectangle(BX + 3, BY, 4, 20, 16730736).setOrigin(0, 0.5);
     this.barShine = s.add.rectangle(BX + 3, BY - 5, 4, 5, 16761040, 0.55).setOrigin(0, 0.5);
     const ticks = s.add.graphics();
     ticks.lineStyle(2, 1312282, 0.7);
     for (let i = 1; i < 10; i++) ticks.lineBetween(BX + BW * i / 10, BY - 10, BX + BW * i / 10, BY + 10);
-    this.left = txt(s, W27 / 2, TOP3 + 334, "", 18, "#ffd0dc", true).setOrigin(0.5).setStroke(STROKE4, 4);
+    this.left = txt(s, W27 / 2, TOP3 + 334, "", 18, "#ffd0dc", true).setOrigin(0.5).setStroke(STROKE5, 4);
     this.add([this.count, this.barBg, this.bar, this.barShine, ticks, this.left]);
     this.BW = BW;
     const RY = TOP3 + 360, RH = 112;
-    this.add(frame(s, X04, RY, XW2, RH, 2361886).setOrigin(0).setStrokeStyle(3, 9054792));
-    this.add(fit(txt(s, W27 / 2, RY + 24, STR.mythReward, 16, TXT.gold, true).setOrigin(0.5).setStroke(STROKE4, 4), XW2 - 32));
-    const slot = (XW2 - 32) / 4;
+    this.add(frame(s, X05, RY, XW3, RH, 2361886).setOrigin(0).setStrokeStyle(3, 9054792));
+    this.add(fit(txt(s, W27 / 2, RY + 24, STR.mythReward, 16, TXT.gold, true).setOrigin(0.5).setStroke(STROKE5, 4), XW3 - 32));
+    const slot = (XW3 - 32) / 4;
     ROLE_IDS.forEach((id, i) => {
-      const cx = X04 + 16 + slot * i + slot / 2;
+      const cx = X05 + 16 + slot * i + slot / 2;
       const ic = s.add.image(cx, RY + 60, `role_${id}`);
       ic.setScale(38 / ic.height);
-      const nm = fit(txt(s, cx, RY + 92, ROLES2[id].name, 14, TXT.main, true).setOrigin(0.5).setStroke(STROKE4, 3), slot - 12);
+      const nm = fit(txt(s, cx, RY + 92, ROLES2[id].name, 14, TXT.main, true).setOrigin(0.5).setStroke(STROKE5, 3), slot - 12);
       this.add([ic, nm]);
     });
-    this.add(txt(s, X04 + 4, CARD_Y4 - 22, STR.mythWhere, 20, PINK_T, true).setOrigin(0, 0.5).setStroke(STROKE4, 4));
-    this.add(txt(s, X04 + XW2 - 4, CARD_Y4 - 22, STR.mythTapGo, 14, TXT.dim).setOrigin(1, 0.5));
+    this.add(txt(s, X05 + 4, CARD_Y4 - 22, STR.mythWhere, 20, PINK_T, true).setOrigin(0, 0.5).setStroke(STROKE5, 4));
+    this.add(txt(s, X05 + XW3 - 4, CARD_Y4 - 22, STR.mythTapGo, 14, TXT.dim).setOrigin(1, 0.5));
     this.cards = [
       this.sourceCard(s, 0, "star", 16760896, () => this.go("boss")),
       this.sourceCard(s, 1, "ui_bomb", 16738906, () => this.go("colossus")),
@@ -16515,7 +16625,7 @@ var MythShardModal = class extends Modal {
     const fy = CARD_Y4 + 3 * (CARD_H6 + CARD_GAP2) + 6;
     this.earned = txt(s, W27 / 2, fy, "", 15, "#e8c8d8").setOrigin(0.5);
     this.also = txt(s, W27 / 2, fy + 26, STR.mythAlso, 14, TXT.dim).setOrigin(0.5);
-    fit(this.also, XW2 - 20);
+    fit(this.also, XW3 - 20);
     this.add([this.earned, this.also]);
     this.formBtn = new Button(s, W27 / 2 - 96, BTN_Y3, 310, 76, STR.mythFormBtn, () => {
       this.close();
@@ -16535,18 +16645,18 @@ var MythShardModal = class extends Modal {
   }
   sourceCard(s, i, icon, tint, onGo) {
     const y = CARD_Y4 + i * (CARD_H6 + CARD_GAP2);
-    const bg = frame(s, X04, y, XW2, CARD_H6, 2099740).setOrigin(0).setStrokeStyle(3, 9054792).setInteractive({ useHandCursor: true });
-    const med = s.add.circle(X04 + 58, y + CARD_H6 / 2, 42, 3805232).setStrokeStyle(3, tint);
-    const ic = s.add.image(X04 + 58, y + CARD_H6 / 2, icon);
+    const bg = frame(s, X05, y, XW3, CARD_H6, 2099740).setOrigin(0).setStrokeStyle(3, 9054792).setInteractive({ useHandCursor: true });
+    const med = s.add.circle(X05 + 58, y + CARD_H6 / 2, 42, 3805232).setStrokeStyle(3, tint);
+    const ic = s.add.image(X05 + 58, y + CARD_H6 / 2, icon);
     ic.setScale(52 / ic.height);
     if (icon === "crystal") ic.setTint(tint);
-    const TX = X04 + 114, TW2 = XW2 - 114 - 142;
-    const title = txt(s, TX, y + 30, "", 20, TXT.main, true).setOrigin(0, 0.5).setStroke(STROKE4, 4);
+    const TX = X05 + 114, TW2 = XW3 - 114 - 142;
+    const title = txt(s, TX, y + 30, "", 20, TXT.main, true).setOrigin(0, 0.5).setStroke(STROKE5, 4);
     const how = txt(s, TX, y + 64, "", 15, "#f0dce8").setOrigin(0, 0.5);
     const now = txt(s, TX, y + 96, "", 15, TXT.good, true).setOrigin(0, 0.5);
-    const lock = s.add.image(X04 + XW2 - 76, y + CARD_H6 / 2, "icon_lock").setVisible(false);
+    const lock = s.add.image(X05 + XW3 - 76, y + CARD_H6 / 2, "icon_lock").setVisible(false);
     lock.setScale(44 / lock.height);
-    const btn = new Button(s, X04 + XW2 - 76, y + CARD_H6 / 2, 106, 62, STR.mythGo, onGo, {
+    const btn = new Button(s, X05 + XW3 - 76, y + CARD_H6 / 2, 106, 62, STR.mythGo, onGo, {
       fontSize: 22,
       color: 9050682,
       border: 16743060
@@ -16629,7 +16739,7 @@ var MythShardModal = class extends Modal {
     this.barShine.width = this.bar.width;
     this.bar.setFillStyle(ready ? 5951594 : 16730736);
     this.left.setText(ready ? economy.rosterFull() ? STR.mythRosterFull : STR.mythReady : STR.mythLeft(need - have)).setColor(ready ? "#8fe07a" : "#ffd0dc");
-    fit(this.left, XW2 - 20);
+    fit(this.left, XW3 - 20);
     this.formBtn.setEnabled(canFormMythic());
     const open = economy.endlessUnlocked();
     const b = this.bossInfo();
@@ -16658,7 +16768,7 @@ var MythShardModal = class extends Modal {
     });
     const st = economy.stats;
     this.earned.setText(STR.mythEarned(st.mythShards_boss || 0, st.mythShards_colossus || 0, st.mythShards_abyss || 0, st.mythFormed || 0));
-    fit(this.earned, XW2 - 20);
+    fit(this.earned, XW3 - 20);
   }
   paint(c, { title, how, now, open, done }) {
     c.title.setText(title).setColor(open ? "#ffe2ea" : TXT.dim);
@@ -16703,10 +16813,10 @@ var WW3 = W28 - 24;
 var IX2 = 74;
 var IW2 = W28 - 148;
 var BTN_Y4 = BOTTOM2 - 116;
-var ART7 = ["window", "gem_side", "title", "row", "box", "divider", "chip", "chip_sel", "preview", "arrow"];
+var ART8 = ["window", "gem_side", "title", "row", "box", "divider", "chip", "chip_sel", "preview", "arrow"];
 var KW2 = 1.15;
 var KEY4 = (n) => `bag_${n}`;
-var STROKE5 = "#1a0830";
+var STROKE6 = "#1a0830";
 var hexText = (c) => `#${c.toString(16).padStart(6, "0")}`;
 function bagTodo() {
   const ore = WORLDS.map(() => false);
@@ -16746,14 +16856,14 @@ var ResourcesModal = class extends Modal {
   }
   ensureArt(cb) {
     const s = this.scene;
-    const missing = ART7.filter((n) => !s.textures.exists(KEY4(n)));
+    const missing = ART8.filter((n) => !s.textures.exists(KEY4(n)));
     if (!missing.length) {
       cb();
       return;
     }
     missing.forEach((n) => s.load.image(KEY4(n), `assets/ui/bag/${n}.png`));
     s.load.once("complete", () => {
-      ART7.forEach((n) => s.textures.exists(KEY4(n)) && s.textures.get(KEY4(n)).setFilter(Phaser.Textures.FilterMode.LINEAR));
+      ART8.forEach((n) => s.textures.exists(KEY4(n)) && s.textures.get(KEY4(n)).setFilter(Phaser.Textures.FilterMode.LINEAR));
       cb();
     });
     s.load.start();
@@ -16768,7 +16878,7 @@ var ResourcesModal = class extends Modal {
     const gr = s.add.image(WX2 + WW3 + 2, mid, KEY4("gem_side")).setOrigin(1, 0.5).setScale(KW2).setFlipX(true);
     const rib = s.add.image(W28 / 2, TOP4 + 6, KEY4("title")).setScale(0.74);
     this.title = s.add.text(W28 / 2, TOP4 + 6 + 5, "", { fontFamily: TITLE_FONT, fontSize: fs(32), color: "#fff3c4" }).setOrigin(0.5).setStroke("#2a0c40", 7);
-    this.sub = txt(s, W28 / 2, TOP4 + 122, "", 16, "#e8dcff").setOrigin(0.5).setAlign("center").setWordWrapWidth(IW2 - 10).setStroke(STROKE5, 3);
+    this.sub = txt(s, W28 / 2, TOP4 + 122, "", 16, "#e8dcff").setOrigin(0.5).setAlign("center").setWordWrapWidth(IW2 - 10).setStroke(STROKE6, 3);
     this.add([win, gl, gr, rib, this.title, this.sub]);
     this.buildBag(s);
     this.buildTrade(s);
@@ -16783,10 +16893,10 @@ var ResourcesModal = class extends Modal {
       const bg = nine2(s, KEY4("row"), IX2, y, IW2, RH, 135, 45, 0, 0, k);
       const glow = s.add.circle(IX2 + 45, y + RH / 2, 30, 16765024, 0.25);
       const icon = s.add.image(IX2 + 45, y + RH / 2, `ore_${i}`).setDisplaySize(46, 46);
-      const name = txt(s, IX2 + 100, y + RH / 2 - 11, wd.mineral.name, 19, hexText(wd.mineral.light), true).setOrigin(0, 0.5).setStroke(STROKE5, 4);
+      const name = txt(s, IX2 + 100, y + RH / 2 - 11, wd.mineral.name, 19, hexText(wd.mineral.light), true).setOrigin(0, 0.5).setStroke(STROKE6, 4);
       const where = txt(s, IX2 + 100, y + RH / 2 + 13, STR.bagOreWhere(i + 1, wd.name), 11, "#cdb8ec").setOrigin(0, 0.5);
       fit(where, 250);
-      const count = txt(s, IX2 + IW2 - 132, y + RH / 2, "0", 25, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE5, 4);
+      const count = txt(s, IX2 + IW2 - 132, y + RH / 2, "0", 25, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE6, 4);
       const use = this.useTag(s, IX2 + IW2 - 82, y + RH / 2, STR.bagUse.ore);
       this.tap(bg, () => this.go("ore"));
       const dot = this.dot(s, IX2 + 68, y + 16);
@@ -16807,9 +16917,9 @@ var ResourcesModal = class extends Modal {
       const x = IX2 + i % 2 * (BW + 14), y = dy + 44 + Math.floor(i / 2) * (BH + 12);
       const bg = nine2(s, KEY4("box"), x, y, BW, BH, 125, 40, 0, 0, kb);
       const img = s.add.image(x + 36, y + BH / 2, icon).setScale(sc);
-      const lab = txt(s, x + 76, y + BH / 2, label, 16, "#e8dcff", true).setOrigin(0, 0.5).setStroke(STROKE5, 3);
-      const val = txt(s, x + BW - 58, y + BH / 2, "0", 21, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE5, 4);
-      const arrow = txt(s, x + BW - 38, y + BH / 2 - 1, "\u203A", 28, TXT.gold, true).setOrigin(0.5).setStroke(STROKE5, 4);
+      const lab = txt(s, x + 76, y + BH / 2, label, 16, "#e8dcff", true).setOrigin(0, 0.5).setStroke(STROKE6, 3);
+      const val = txt(s, x + BW - 58, y + BH / 2, "0", 21, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE6, 4);
+      const arrow = txt(s, x + BW - 38, y + BH / 2 - 1, "\u203A", 28, TXT.gold, true).setOrigin(0.5).setStroke(STROKE6, 4);
       this.tap(bg, () => this.go(kind));
       const dot = this.dot(s, x + 58, y + 14);
       v.add([bg, img, lab, val, arrow, dot]);
@@ -16820,8 +16930,8 @@ var ResourcesModal = class extends Modal {
     const mbg = nine2(s, KEY4("row"), IX2, my, IW2, MH, 135, 45, 0, 0, km).setTint(16754876);
     const mglow = s.add.circle(IX2 + 41, my + MH / 2, 30, 16734842, 0.3);
     const mic = mythIcon(s, IX2 + 41, my + MH / 2, 46);
-    const mname = txt(s, IX2 + 92, my + MH / 2, STR.mythTitle, 19, "#ff9ab0", true).setOrigin(0, 0.5).setStroke(STROKE5, 4);
-    this.mythCount = txt(s, IX2 + IW2 - 132, my + MH / 2, "0/100", 21, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE5, 4);
+    const mname = txt(s, IX2 + 92, my + MH / 2, STR.mythTitle, 19, "#ff9ab0", true).setOrigin(0, 0.5).setStroke(STROKE6, 4);
+    this.mythCount = txt(s, IX2 + IW2 - 132, my + MH / 2, "0/100", 21, TXT.main, true).setOrigin(1, 0.5).setStroke(STROKE6, 4);
     const muse = this.useTag(s, IX2 + IW2 - 82, my + MH / 2, STR.bagUse.myth);
     this.tap(mbg, () => this.go("myth"));
     this.otherDots.myth = this.dot(s, IX2 + 64, my + 14);
@@ -16839,7 +16949,7 @@ var ResourcesModal = class extends Modal {
   }
   // Etiqueta "Forja ›" na ponta da linha: mostra para onde o toque leva.
   useTag(s, x, y, label) {
-    const t = txt(s, x, y, `${label} \u203A`, 15, TXT.gold, true).setOrigin(0.5).setStroke(STROKE5, 4);
+    const t = txt(s, x, y, `${label} \u203A`, 15, TXT.gold, true).setOrigin(0.5).setStroke(STROKE6, 4);
     return [t];
   }
   tap(obj, fn) {
@@ -16892,21 +17002,21 @@ var ResourcesModal = class extends Modal {
       const sel = s.add.image(x, y, KEY4("chip_sel")).setDisplaySize(CW2 * 374 / 312, CH2 * 367 / 299).setVisible(false);
       const bg = s.add.image(x, y, KEY4("chip")).setDisplaySize(CW2, CH2).setInteractive({ useHandCursor: true });
       const icon = s.add.image(x, y - 22, `ore_${i}`).setDisplaySize(42, 42);
-      const name = txt(s, x, y + 12, wd.mineral.name, 13, hexText(wd.mineral.light), true).setOrigin(0.5).setStroke(STROKE5, 3);
+      const name = txt(s, x, y + 12, wd.mineral.name, 13, hexText(wd.mineral.light), true).setOrigin(0.5).setStroke(STROKE6, 3);
       fit(name, CW2 - 26);
-      const count = txt(s, x, y + 32, "0", 15, TXT.main, true).setOrigin(0.5).setStroke(STROKE5, 3);
+      const count = txt(s, x, y + 32, "0", 15, TXT.main, true).setOrigin(0.5).setStroke(STROKE6, 3);
       bg.on("pointerup", () => this.pick(side, i));
       v.add([sel, bg, icon, name, count]);
       return { bg, sel, count };
     });
-    v.add(txt(s, IX2 + 6, TOP4 + 170, STR.tradeGive, 20, TXT.gold, true).setOrigin(0, 0.5).setStroke(STROKE5, 4));
+    v.add(txt(s, IX2 + 6, TOP4 + 170, STR.tradeGive, 20, TXT.gold, true).setOrigin(0, 0.5).setStroke(STROKE6, 4));
     this.giveChips = chips(TOP4 + 252, "from");
-    v.add(txt(s, IX2 + 6, TOP4 + 346, STR.tradeGet, 20, TXT.gold, true).setOrigin(0, 0.5).setStroke(STROKE5, 4));
+    v.add(txt(s, IX2 + 6, TOP4 + 346, STR.tradeGet, 20, TXT.gold, true).setOrigin(0, 0.5).setStroke(STROKE6, 4));
     this.getChips = chips(TOP4 + 428, "to");
     const ay = TOP4 + 540;
     const small = { fontSize: 20, color: COL.card, border: COL.border };
     const minus = new Button(s, IX2 + 40, ay, 80, 60, "\u2212", () => this.step(-1), { ...small, fontSize: 30 });
-    this.lotText = txt(s, IX2 + 128, ay, "", 24, TXT.main, true).setOrigin(0.5).setStroke(STROKE5, 4);
+    this.lotText = txt(s, IX2 + 128, ay, "", 24, TXT.main, true).setOrigin(0.5).setStroke(STROKE6, 4);
     const plus = new Button(s, IX2 + 216, ay, 80, 60, "+", () => this.step(1), { ...small, fontSize: 30 });
     const ten = new Button(s, IX2 + 322, ay, 110, 60, "\xD710", () => this.step(10), small);
     const max = new Button(s, IX2 + IW2 - 58, ay, 116, 60, STR.tradeMax, () => {
@@ -16918,10 +17028,10 @@ var ResourcesModal = class extends Modal {
     v.add(nine2(s, KEY4("preview"), IX2, py, IW2, PH2, 80, 80, 0, 0, kp));
     v.add(s.add.image(W28 / 2, py + PH2 / 2, KEY4("arrow")).setScale(0.55));
     this.giveIcon = s.add.image(IX2 + 76, py + PH2 / 2, "ore_0").setDisplaySize(42, 42);
-    this.giveText = txt(s, IX2 + 106, py + PH2 / 2, "", 26, TXT.main, true).setOrigin(0, 0.5).setStroke(STROKE5, 4);
+    this.giveText = txt(s, IX2 + 106, py + PH2 / 2, "", 26, TXT.main, true).setOrigin(0, 0.5).setStroke(STROKE6, 4);
     this.getIcon = s.add.image(W28 / 2 + 60, py + PH2 / 2, "ore_1").setDisplaySize(42, 42);
-    this.getText = txt(s, W28 / 2 + 90, py + PH2 / 2, "", 26, "#9fe8a0", true).setOrigin(0, 0.5).setStroke(STROKE5, 4);
-    this.tradeNote = txt(s, W28 / 2, py + PH2 + 26, "", 16, "#cdb8ec").setOrigin(0.5).setAlign("center").setWordWrapWidth(IW2).setStroke(STROKE5, 3);
+    this.getText = txt(s, W28 / 2 + 90, py + PH2 / 2, "", 26, "#9fe8a0", true).setOrigin(0, 0.5).setStroke(STROKE6, 4);
+    this.tradeNote = txt(s, W28 / 2, py + PH2 + 26, "", 16, "#cdb8ec").setOrigin(0.5).setAlign("center").setWordWrapWidth(IW2).setStroke(STROKE6, 3);
     v.add([this.giveIcon, this.giveText, this.getIcon, this.getText, this.tradeNote]);
     this.doBtn = new Button(s, W28 / 2 - 100, BTN_Y4, 270, 70, STR.tradeDo, () => this.doTrade(), {
       fontSize: 24,
@@ -17028,7 +17138,7 @@ var ResourcesModal = class extends Modal {
 var W29 = BALANCE.screen.width;
 var TOP5 = 250;
 var H = 760;
-var STROKE6 = "#12081c";
+var STROKE7 = "#12081c";
 var MythicModal = class extends Modal {
   constructor(scene, { onForm }) {
     super(scene, 430, 0.78);
@@ -17036,7 +17146,7 @@ var MythicModal = class extends Modal {
     this.onForm = onForm;
     this.role = null;
     this.add(frame(s, W29 / 2, TOP5 + H / 2, W29 - 60, H, COL.panel).setStrokeStyle(5, 14170714).setInteractive());
-    this.add(s.add.text(W29 / 2, TOP5 + 52, STR.mythModalTitle, { fontFamily: TITLE_FONT, fontSize: fs(34), color: "#ff7a94" }).setOrigin(0.5).setStroke(STROKE6, 7));
+    this.add(s.add.text(W29 / 2, TOP5 + 52, STR.mythModalTitle, { fontFamily: TITLE_FONT, fontSize: fs(34), color: "#ff7a94" }).setOrigin(0.5).setStroke(STROKE7, 7));
     this.sub = txt(s, W29 / 2, TOP5 + 104, "", 18, "#e8d8ff").setOrigin(0.5).setAlign("center").setWordWrapWidth(W29 - 130);
     this.add(this.sub);
     const cw = (W29 - 130) / 2, ch = 190;
@@ -17044,7 +17154,7 @@ var MythicModal = class extends Modal {
       const x = 65 + i % 2 * (cw + 14), y = TOP5 + 150 + Math.floor(i / 2) * (ch + 14);
       const bg = frame(s, x, y, cw, ch, 1707044).setOrigin(0).setStrokeStyle(3, COL.border).setInteractive({ useHandCursor: true });
       const icon = s.add.image(x + cw / 2, y + 62, `role_${id}`).setDisplaySize(84, 84);
-      const name = txt(s, x + cw / 2, y + 122, ROLES2[id].name, 22, TXT.main, true).setOrigin(0.5).setStroke(STROKE6, 4);
+      const name = txt(s, x + cw / 2, y + 122, ROLES2[id].name, 22, TXT.main, true).setOrigin(0.5).setStroke(STROKE7, 4);
       const func = txt(s, x + cw / 2, y + 154, ROLES2[id].func, 16, TXT.dim, true).setOrigin(0.5);
       bg.on("pointerup", () => {
         Sfx.play("click");
@@ -17094,33 +17204,33 @@ var MythicModal = class extends Modal {
 var W30 = BALANCE.screen.width;
 var TOP6 = 250;
 var H2 = 740;
-var X05 = 70;
-var XW3 = W30 - 140;
-var STROKE7 = "#14061a";
+var X06 = 70;
+var XW4 = W30 - 140;
+var STROKE8 = "#14061a";
 var BossFailModal = class extends Modal {
   // go(tab): abre a aba pedida
   constructor(scene, go) {
     super(scene, 425, 0.72);
     const s = scene;
     this.add(frame(s, W30 / 2, TOP6 + H2 / 2, W30 - 80, H2, 1837588).setStrokeStyle(5, 14170682).setInteractive());
-    this.add(s.add.text(W30 / 2, TOP6 + 56, STR.bossFailTitle, { fontFamily: TITLE_FONT, fontSize: fs(44), color: "#ff6a5a" }).setOrigin(0.5).setStroke(STROKE7, 9));
-    this.sub = txt(s, W30 / 2, TOP6 + 120, "", 19, TXT.main, true).setOrigin(0.5).setAlign("center").setWordWrapWidth(XW3).setStroke(STROKE7, 4);
-    this.noteBg = frame(s, X05, TOP6 + 160, XW3, 110, 2363416).setOrigin(0).setStrokeStyle(3, 9054762);
-    this.note = txt(s, W30 / 2, TOP6 + 215, "", 17, "#ffd86a", true).setOrigin(0.5).setAlign("center").setWordWrapWidth(XW3 - 36);
+    this.add(s.add.text(W30 / 2, TOP6 + 56, STR.bossFailTitle, { fontFamily: TITLE_FONT, fontSize: fs(44), color: "#ff6a5a" }).setOrigin(0.5).setStroke(STROKE8, 9));
+    this.sub = txt(s, W30 / 2, TOP6 + 120, "", 19, TXT.main, true).setOrigin(0.5).setAlign("center").setWordWrapWidth(XW4).setStroke(STROKE8, 4);
+    this.noteBg = frame(s, X06, TOP6 + 160, XW4, 110, 2363416).setOrigin(0).setStrokeStyle(3, 9054762);
+    this.note = txt(s, W30 / 2, TOP6 + 215, "", 17, "#ffd86a", true).setOrigin(0.5).setAlign("center").setWordWrapWidth(XW4 - 36);
     this.add([this.sub, this.noteBg, this.note]);
-    this.add(txt(s, X05 + 4, TOP6 + 300, STR.bossFailHow, 20, "#ff9a8a", true).setOrigin(0, 0.5).setStroke(STROKE7, 4));
+    this.add(txt(s, X06 + 4, TOP6 + 300, STR.bossFailHow, 20, "#ff9a8a", true).setOrigin(0, 0.5).setStroke(STROKE8, 4));
     this.rows = [
       ["heroes", "ui_heroes", STR.bossFailHeroes],
       ["forge", "icon_forge", STR.bossFailForge],
       ["skills", "icon_skills", STR.bossFailSkills]
     ].map(([tab, icon, [title, desc]], i) => {
       const y = TOP6 + 330 + i * 92;
-      const bg = frame(s, X05, y, XW3, 80, 2232360).setOrigin(0).setStrokeStyle(3, COL.border).setInteractive({ useHandCursor: true });
-      const ic = s.add.image(X05 + 44, y + 40, icon);
+      const bg = frame(s, X06, y, XW4, 80, 2232360).setOrigin(0).setStrokeStyle(3, COL.border).setInteractive({ useHandCursor: true });
+      const ic = s.add.image(X06 + 44, y + 40, icon);
       ic.setScale(48 / ic.height);
-      const t = txt(s, X05 + 88, y + 26, title, 19, TXT.main, true).setOrigin(0, 0.5).setStroke(STROKE7, 3);
-      const d = fit(txt(s, X05 + 88, y + 54, desc, 15, TXT.dim).setOrigin(0, 0.5), XW3 - 150);
-      const ar = txt(s, X05 + XW3 - 34, y + 40, "\u203A", 32, TXT.gold, true).setOrigin(0.5).setStroke(STROKE7, 4);
+      const t = txt(s, X06 + 88, y + 26, title, 19, TXT.main, true).setOrigin(0, 0.5).setStroke(STROKE8, 3);
+      const d = fit(txt(s, X06 + 88, y + 54, desc, 15, TXT.dim).setOrigin(0, 0.5), XW4 - 150);
+      const ar = txt(s, X06 + XW4 - 34, y + 40, "\u203A", 32, TXT.gold, true).setOrigin(0.5).setStroke(STROKE8, 4);
       bg.on("pointerup", () => {
         Sfx.play("click");
         this.close();
@@ -17373,7 +17483,7 @@ var UIScene = class extends Phaser.Scene {
     }
   }
   updateTrophyDot() {
-    this.trophyDot.setVisible(claimableCount() > 0);
+    this.trophyDot.setVisible(claimableCount2() > 0);
   }
   // Medalhão do Passe como ícone grande das janelas do Passe.
   passTop() {
@@ -17573,7 +17683,7 @@ var UIScene = class extends Phaser.Scene {
     if (!this.passBadgeParts) return;
     const { lvl, dot } = this.passBadgeParts;
     lvl.setText(String(passLevel().level));
-    dot.setVisible(claimableCount2() > 0);
+    dot.setVisible(claimableCount() > 0);
   }
   // Linhas da janela de recompensa (no máximo 5).
   passItems(r) {
@@ -18272,12 +18382,12 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
     const tiles = [
       { id: "map", icon: "icon_map", scale: 5.2, label: STR.tabs.map, sub: () => STR.moreSub.map, dot: () => !!this.badgeState?.map, onTap: () => this.showTab("map") },
       { id: "clan", icon: "icon_clan", scale: 5, label: STR.clanTitle, sub: () => STR.moreSub.clan, onTap: () => this.showTab("clan") },
-      { id: "goals", icon: "icon_trophy", scale: 5.2, label: STR.moreGoals, sub: () => STR.moreSub.goals, dot: () => claimableCount() > 0, onTap: () => this.showTab("goals") },
+      { id: "goals", icon: "icon_trophy", scale: 5.2, label: STR.moreGoals, sub: () => STR.moreSub.goals, dot: () => claimableCount2() > 0, onTap: () => this.showTab("goals") },
       { id: "pass", icon: "star", draw: (s, x, y) => {
         const img = s.add.image(x, y, "star").setDisplaySize(84, 84);
         if (s.textures.exists("season_parts") && s.textures.get("season_parts").has("badge")) img.setTexture("season_parts", "badge").setDisplaySize(86, 86);
         return img;
-      }, label: STR.morePass, sub: () => STR.moreSub.pass(passLevel().level), dot: () => claimableCount2() > 0, onTap: () => this.passModal.show() },
+      }, label: STR.morePass, sub: () => STR.moreSub.pass(passLevel().level), dot: () => claimableCount() > 0, onTap: () => this.passModal.show() },
       { id: "premium", icon: "icon_premium", scale: 4.8, label: STR.morePremium, sub: premTxt, onTap: () => this.premiumModal.show() },
       {
         id: "records",
@@ -18503,7 +18613,7 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
       challenges.push({ kind: "abyss", icon: "essence", scale: 3.6, title: STR.abyssName, main: STR.todayEssence(used, cap), ratio: used / cap });
     }
     const pl = passLevel();
-    const n = claimableCount2();
+    const n = claimableCount();
     const badge = this.textures.exists("season_parts") && this.textures.get("season_parts").has("badge");
     challenges.push({
       kind: "pass",
@@ -18849,19 +18959,19 @@ ${STR.colossusNext(fmt(nextTier))}`;
   showBigBanner(title, sub, color = 15251530, { y = L6.arenaY + L6.arenaH * 0.42, hold = 1500 } = {}) {
     const hex2 = "#" + color.toString(16).padStart(6, "0");
     const c = this.add.container(0, y).setDepth(210);
-    const band2 = this.add.rectangle(W31 / 2, 0, W31, 150, 919318, 0.88);
+    const band3 = this.add.rectangle(W31 / 2, 0, W31, 150, 919318, 0.88);
     const lineT = this.add.rectangle(W31 / 2, -75, W31, 6, color);
     const lineB = this.add.rectangle(W31 / 2, 75, W31, 6, color);
     const t = txt(this, W31 / 2, sub ? -16 : 0, title, 58, hex2, true).setOrigin(0.5).setStroke("#0e0716", 10);
     fit(t, W31 - 60);
-    const parts = [band2, lineT, lineB, t];
+    const parts = [band3, lineT, lineB, t];
     if (sub) parts.push(fit(txt(this, W31 / 2, 40, sub, 24, TXT.main, true).setOrigin(0.5), W31 - 80));
     c.add(parts);
-    band2.scaleY = 0;
+    band3.scaleY = 0;
     lineT.scaleX = 0;
     lineB.scaleX = 0;
     t.x = -W31 / 2;
-    this.tweens.add({ targets: band2, scaleY: 1, duration: 180, ease: "Quad.easeOut" });
+    this.tweens.add({ targets: band3, scaleY: 1, duration: 180, ease: "Quad.easeOut" });
     this.tweens.add({ targets: [lineT, lineB], scaleX: 1, duration: 260, ease: "Quad.easeOut" });
     this.tweens.add({ targets: t, x: W31 / 2, duration: 320, delay: 80, ease: "Back.easeOut" });
     const sparks = this.add.particles(0, 0, "spark", {
@@ -19046,7 +19156,7 @@ function comebackBonus(seconds) {
 }
 
 // src/ui/Download.js
-var ART8 = "bomba-rural-arte";
+var ART9 = "bomba-rural-arte";
 var META = "__lista_baixada";
 var PARALLEL = 6;
 var CSS2 = `
@@ -19127,7 +19237,7 @@ async function ensureDownloaded() {
   }
   let cache;
   try {
-    cache = await caches.open(ART8);
+    cache = await caches.open(ART9);
   } catch (e) {
     return;
   }
