@@ -185,7 +185,8 @@ var BALANCE = {
     // +6% de Ataque por nível
     milestoneEvery: 25,
     // marco de nível: a cada 25 níveis o Ataque do herói × milestoneMult
-    milestoneMult: 1.4,
+    milestoneMult: 1.6,
+    // 1.4 → 1.6 (02/12): a árvore virou só ajuda (+1% por ponto); o marco de nível segura o ritmo
     energyPerLevel: 0.03,
     // +3% de Energia por nível
     speedPerLevel: 6e-3,
@@ -236,7 +237,8 @@ var BALANCE = {
     }
   },
   loot: {
-    goldPerHp: 0.05,
+    goldPerHp: 0.065,
+    // 0.05 → 0.065 (02/12): o ouro da árvore caiu (+1% por ponto); simulado: Inferno no dia 60
     typeMult: { rock: 1, tree: 1, vein: 3, chest: 8, boss: 1 },
     rewardGrowthPerStage: 0.12,
     coinFlyMs: 550,
@@ -3029,56 +3031,52 @@ function rollRank() {
 }
 
 // src/data/skilltree.js
+var REMOVED_NODES = { e2: [3e3, 2.5], e5: [3e4, 2.5], e9: [5e6, 3] };
 var N = (id, name, type, per, max, x, y, req, cost, growth = 2) => ({ id, name, type, per, max, x, y, req, cost, growth });
 var TREE2 = [
   N("start", "In\xEDcio", "none", 0, 1, 700, 700, [], 0),
   // ---------- Economia (esquerda) ----------
-  N("e1", "Bolsa de Couro", "goldPct", 0.04, 5, 560, 640, ["start"], 500, 2.2),
-  N("e2", "Soneca Longa", "offlineHours", 1, 4, 420, 580, ["e1"], 3e3, 2.5),
-  N("e3", "Olho de Lince", "chestPct", 0.04, 5, 520, 500, ["e1"], 4e3, 2.3),
-  N("e4", "Cofre", "goldPct", 0.06, 5, 300, 520, ["e2"], 4e4, 2.3),
-  N("e5", "Sonho Produtivo", "offlineEff", 0.05, 4, 300, 650, ["e2"], 3e4, 2.5),
-  N("e6", "Garimpeiro de Cristal", "crystalStage", 0.1, 3, 420, 420, ["e3"], 5e4, 4),
-  N("e7", "Alquimia", "essencePct", 0.1, 5, 180, 450, ["e4"], 2e5, 2.5),
-  N("e8", "Tesouro Real", "goldPct", 0.08, 5, 180, 590, ["e4", "e5"], 1e6, 2.5),
-  N("e9", "Hiberna\xE7\xE3o", "offlineHours", 2, 4, 70, 520, ["e7", "e8"], 5e6, 3),
-  N("e10", "Mapa do Tesouro", "chestPct", 0.06, 5, 320, 340, ["e6"], 5e5, 2.5),
-  N("e11", "Mina de Ouro", "goldPct", 0.1, 10, 190, 320, ["e10", "e7"], 2e7, 2),
+  N("e1", "Bolsa de Couro", "goldPct", 0.01, 5, 560, 640, ["start"], 500, 2.2),
+  N("e3", "Olho de Lince", "chestPct", 0.01, 5, 520, 500, ["e1"], 4e3, 2.3),
+  N("e4", "Cofre", "goldPct", 0.01, 5, 300, 520, ["e1"], 4e4, 2.3),
+  N("e6", "Garimpeiro de Cristal", "crystalStage", 0.01, 3, 420, 420, ["e3"], 5e4, 4),
+  N("e7", "Alquimia", "essencePct", 0.01, 5, 180, 450, ["e4"], 2e5, 2.5),
+  N("e8", "Tesouro Real", "goldPct", 0.01, 5, 180, 590, ["e4"], 1e6, 2.5),
+  N("e10", "Mapa do Tesouro", "chestPct", 0.01, 5, 320, 340, ["e6"], 5e5, 2.5),
+  N("e11", "Mina de Ouro", "goldPct", 0.01, 10, 190, 320, ["e10", "e7"], 2e7, 2),
   // ---------- Esquadrão (direita) ----------
-  N("s1", "Comandante I", "attackPct", 0.02, 1, 840, 640, ["start"], 3e4),
-  N("s2", "F\xF4lego", "energyPct", 0.05, 5, 980, 600, ["s1", "s3"], 3e3, 2.2),
-  N("s3", "C\xE1psula Turbo", "recoveryPct", 0.1, 5, 900, 500, ["start", "s1"], 4e3, 2.2),
-  N("s4", "Comandante II", "attackPct", 0.02, 1, 1120, 560, ["s2"], 1e6),
-  N("s5", "Pernas Leves", "speedPct", 0.03, 5, 1040, 440, ["s3", "s2"], 2e4, 2.3),
+  N("s1", "Comandante I", "attackPct", 0.01, 1, 840, 640, ["start"], 3e4),
+  N("s2", "F\xF4lego", "energyPct", 0.01, 5, 980, 600, ["s1", "s3"], 3e3, 2.2),
+  N("s3", "C\xE1psula Turbo", "recoveryPct", 0.01, 5, 900, 500, ["start", "s1"], 4e3, 2.2),
+  N("s4", "Comandante II", "attackPct", 0.01, 1, 1120, 560, ["s2"], 1e6),
+  N("s5", "Pernas Leves", "speedPct", 0.01, 5, 1040, 440, ["s3", "s2"], 2e4, 2.3),
   N("s6", "Alojamento", "heroSlots", 5, 4, 900, 370, ["s3"], 3e4, 3),
-  N("s7", "Comandante III", "attackPct", 0.02, 1, 1260, 520, ["s4"], 2e7),
-  N("s8", "F\xF4lego II", "energyPct", 0.06, 5, 1180, 420, ["s4", "s5"], 3e5, 2.3),
-  N("s9", "Comandante IV", "attackPct", 0.02, 1, 1340, 410, ["s7", "s8"], 6e8),
-  N("s10", "C\xE1psula Turbo II", "recoveryPct", 0.12, 5, 1040, 310, ["s5", "s6"], 5e5, 2.3),
-  N("s11", "Comandante V", "attackPct", 0.02, 1, 1300, 290, ["s9"], 1e10),
-  N("s12", "Pernas Leves II", "speedPct", 0.04, 5, 1170, 270, ["s10", "s8"], 8e6, 2.3),
-  N("s13", "Comandante VI", "attackPct", 0.02, 1, 1200, 150, ["s11", "s12"], 8e10),
+  N("s7", "Comandante III", "attackPct", 0.01, 1, 1260, 520, ["s4"], 2e7),
+  N("s8", "F\xF4lego II", "energyPct", 0.01, 5, 1180, 420, ["s4", "s5"], 3e5, 2.3),
+  N("s9", "Comandante IV", "attackPct", 0.01, 1, 1340, 410, ["s7", "s8"], 6e8),
+  N("s10", "C\xE1psula Turbo II", "recoveryPct", 0.01, 5, 1040, 310, ["s5", "s6"], 5e5, 2.3),
+  N("s11", "Comandante V", "attackPct", 0.01, 1, 1300, 290, ["s9"], 1e10),
+  N("s12", "Pernas Leves II", "speedPct", 0.01, 5, 1170, 270, ["s10", "s8"], 8e6, 2.3),
+  N("s13", "Comandante VI", "attackPct", 0.01, 1, 1200, 150, ["s11", "s12"], 8e10),
   // ---------- Combate (baixo) ----------
-  N("c1", "P\xF3lvora Fina", "attackPct", 0.03, 10, 700, 850, ["start"], 400, 2),
+  N("c1", "P\xF3lvora Fina", "attackPct", 0.01, 10, 700, 850, ["start"], 400, 2),
   N("c2", "Mira", "critChance", 1, 5, 580, 940, ["c1"], 3e3, 2.4),
   N("c3", "Pavio R\xE1pido", "cooldown", 1, 5, 820, 940, ["c1"], 3e3, 2.4),
-  N("c4", "P\xF3lvora Negra", "attackPct", 0.05, 10, 700, 1030, ["c2", "c3"], 6e4, 2),
-  N("c5", "Impacto", "critDamage", 5, 5, 520, 1080, ["c2", "c4"], 8e4, 2.4),
+  N("c4", "P\xF3lvora Negra", "attackPct", 0.01, 10, 700, 1030, ["c2", "c3"], 6e4, 2),
+  N("c5", "Impacto", "critDamage", 1, 5, 520, 1080, ["c2", "c4"], 8e4, 2.4),
   N("c6", "Perfurante", "penetration", 1, 5, 880, 1080, ["c3", "c4"], 8e4, 2.4),
   N("c7", "Trevo", "luck", 1, 5, 700, 1180, ["c4"], 2e5, 2.5),
-  N("c8", "P\xF3lvora Real", "attackPct", 0.07, 10, 600, 1260, ["c5", "c7"], 3e6, 2),
-  N("c9", "Mira Perfeita", "critChance", 1.5, 5, 800, 1260, ["c6", "c7"], 2e6, 2.4),
-  N("c10", "Dinamite Pura", "attackPct", 0.1, 10, 700, 1360, ["c8", "c9"], 5e8, 1.9),
-  N("c11", "Impacto II", "critDamage", 8, 5, 460, 1220, ["c5", "c8"], 1e7, 2.4),
-  N("c12", "Perfurante II", "penetration", 1.5, 5, 940, 1220, ["c6", "c9"], 1e7, 2.4)
+  N("c8", "P\xF3lvora Real", "attackPct", 0.01, 10, 600, 1260, ["c5", "c7"], 3e6, 2),
+  N("c9", "Mira Perfeita", "critChance", 1, 5, 800, 1260, ["c6", "c7"], 2e6, 2.4),
+  N("c10", "Dinamite Pura", "attackPct", 0.01, 10, 700, 1360, ["c8", "c9"], 5e8, 1.9),
+  N("c11", "Impacto II", "critDamage", 1, 5, 460, 1220, ["c5", "c8"], 1e7, 2.4),
+  N("c12", "Perfurante II", "penetration", 1, 5, 940, 1220, ["c6", "c9"], 1e7, 2.4)
 ];
 var TREE_BY_ID = Object.fromEntries(TREE2.map((n) => [n.id, n]));
 var P = (v) => `${String(Math.round(v * 1e3) / 10).replace(".", ",")}%`;
 var EFFECT_TEXT = {
   none: () => "O come\xE7o de tudo",
   goldPct: (v) => `+${P(v)} de ouro`,
-  offlineHours: (v) => `+${v} h no limite do ganho offline`,
-  offlineEff: (v) => `+${P(v)} de rendimento offline`,
   chestPct: (v) => `+${P(v)} de chance de lacrado e chave nos ba\xFAs`,
   crystalStage: (v) => `${P(v)} de chance de +1 cristal por fase conclu\xEDda`,
   essencePct: (v) => `+${P(v)} de ess\xEAncia`,
@@ -3896,6 +3894,15 @@ var Economy = class extends Phaser.Events.EventEmitter {
     if (d.treeRanks && typeof d.treeRanks === "object") {
       for (const [k, v] of Object.entries(d.treeRanks)) if (Number.isFinite(v) && v > 0) this.treeRanks[k] = Math.floor(v);
     }
+    for (const [id, [cost, growth]] of Object.entries(REMOVED_NODES)) {
+      const r = this.treeRanks[id] || 0;
+      if (!r) continue;
+      let back = 0;
+      for (let i = 0; i < r; i++) back += Math.round(cost * Math.pow(growth, i));
+      this.gold += back;
+      this.treeRefund = (this.treeRefund || 0) + back;
+      delete this.treeRanks[id];
+    }
     const legacy = d.starSlots === void 0 ? ["s1", "s4", "s7", "s9", "s11", "s13"].filter((k) => this.treeRanks[k] > 0).length : 0;
     this.starSlots = Phaser.Math.Clamp(d.starSlots === void 0 ? legacy : int(d.starSlots, 0), 0, BALANCE.teams.starSlots.length);
     this.world = Math.min(this.world, WORLDS.length - 1);
@@ -3921,6 +3928,7 @@ var Economy = class extends Phaser.Events.EventEmitter {
         abilities: sanitizeAbilities(h),
         gems: [0, 1, 2].map((i) => h.gems?.[i] && parseGem(h.gems[i]) ? h.gems[i] : null),
         locked: !!h.locked,
+        autoPoints: !!h.autoPoints,
         tradable: h.tradable !== false,
         stars: Phaser.Math.Clamp(int(h.stars, 0), 0, BALANCE.stars.max),
         energy: num(h.energy, 0),
@@ -4595,6 +4603,10 @@ Mais forte? Toque em DESAFIAR CHEFE na arena.`,
   salvageBtn: (g) => `Desmontar \xB7 +${g}`,
   salvageConfirm: "Toque de novo para desmontar",
   salvageGets: "AO DESMONTAR VOC\xCA RECEBE",
+  autoPts: (on) => `Auto ${on ? "ON" : "OFF"}`,
+  autoPtsOn: (n) => n ? `Pontos autom\xE1ticos ligados: ${n} ponto${n > 1 ? "s" : ""} distribu\xEDdo${n > 1 ? "s" : ""} por igual` : "Pontos autom\xE1ticos ligados: os pr\xF3ximos pontos v\xE3o sozinhos",
+  autoPtsOff: "Pontos autom\xE1ticos desligados: distribua \xE0 m\xE3o (d\xE1 para montar um her\xF3i melhor)",
+  autoPtsHint: "Auto espalha por igual \xB7 \xE0 m\xE3o voc\xEA monta melhor",
   salvageGold: (g) => `+${g} ouro`,
   salvageOre: (m, name) => `+${m} ${name}`,
   salvageAsk: "Desmontar",
@@ -5158,8 +5170,40 @@ function levelUp(hero) {
   hero.level += 1;
   economy.bump("levelUps");
   hero.energy += computeStats(hero).maxEnergy - before;
+  if (hero.autoPoints) autoAllocate(hero, false);
   economy.emit("roster");
   return true;
+}
+function autoAllocate(hero, emit = true) {
+  const ids = BALANCE.attributes.ids;
+  const caps = BALANCE.attributes.caps;
+  const before = computeStats(hero).maxEnergy;
+  let n = 0;
+  const capped = /* @__PURE__ */ new Set();
+  while (pointsAvailable(hero) > 0 && capped.size < ids.length) {
+    let best = null;
+    for (const id of ids) {
+      if (capped.has(id)) continue;
+      if (best === null || (hero.alloc[id] || 0) < (hero.alloc[best] || 0)) best = id;
+    }
+    if (caps[best] !== void 0 && statsOf(hero)[best] >= caps[best]) {
+      capped.add(best);
+      continue;
+    }
+    hero.alloc[best] = (hero.alloc[best] || 0) + 1;
+    n++;
+  }
+  if (n) {
+    hero.energy += computeStats(hero).maxEnergy - before;
+    if (emit) economy.emit("roster");
+  }
+  return n;
+}
+function setAutoPoints(hero, on) {
+  hero.autoPoints = !!on;
+  const n = on ? autoAllocate(hero, false) : 0;
+  economy.emit("roster");
+  return n;
 }
 function fusionCandidates(hero, onField = /* @__PURE__ */ new Set()) {
   return economy.heroes.filter((h) => h.uid !== hero.uid && h.rarity === hero.rarity && h.role === hero.role && !onField.has(h.uid) && !h.locked && !economy.onExpedition(h.uid)).sort((a, b) => a.level - b.level || a.stars - b.stars);
@@ -5227,6 +5271,7 @@ function resetPoints(hero) {
   if (pointsSpent(hero) === 0) return false;
   if (!economy.spendGold(resetCost(hero))) return false;
   hero.alloc = emptyAlloc();
+  hero.autoPoints = false;
   hero.energy = Math.min(hero.energy, computeStats(hero).maxEnergy);
   economy.emit("roster");
   return true;
@@ -6463,15 +6508,25 @@ var HeroDetail = class extends Modal {
       this.passiveText,
       this.closeBtn
     ]);
-    this.pointsText = txt(s, CX0 + 4, CT + 6, "", 22, TXT.gold, true).setOrigin(0, 0.5);
-    this.resetBtn = ab(CX1 - 95, CT + 6, 190, 44, "", () => this.doReset(), {
+    this.pointsText = txt(s, CX0 + 4, CT + 6, "", 20, TXT.gold, true).setOrigin(0, 0.5);
+    const toggleAuto = () => {
+      const h = this.hero;
+      if (!h) return;
+      const on = !h.autoPoints;
+      const n = setAutoPoints(h, on);
+      scene.toast.show(on ? STR.autoPtsOn(n) : STR.autoPtsOff, 2400);
+      this.refresh();
+    };
+    this.autoOn = ab(CX0 + 232, CT + 6, 116, 44, STR.autoPts(true), toggleAuto, { art: "btn_gold", fontSize: 16 });
+    this.autoOff = ab(CX0 + 232, CT + 6, 116, 44, STR.autoPts(false), toggleAuto, { fontSize: 16 });
+    this.resetBtn = ab(CX1 - 86, CT + 6, 172, 44, "", () => this.doReset(), {
       fontSize: 16,
       onDisabledClick: () => scene.toast.show(
         this.hero && pointsSpent(this.hero) === 0 ? STR.resetNothing : STR.notEnoughGold,
         1400
       )
     });
-    this.add([this.pointsText, this.resetBtn]);
+    this.add([this.pointsText, this.autoOn, this.autoOff, this.resetBtn]);
     const rowTex = s.textures.get("fs_row").getSourceImage();
     const kr = (ATTR_H - 6) / rowTex.height;
     this.attrRows = BALANCE.attributes.ids.map((id, i) => {
@@ -6487,6 +6542,8 @@ var HeroDetail = class extends Modal {
     this.add(this.extraText);
     this.attrView = [
       this.pointsText,
+      this.autoOn,
+      this.autoOff,
       this.resetBtn,
       this.extraText,
       ...this.attrRows.flatMap((r) => [r.stripe, r.label, r.value, r.plus])
@@ -6693,7 +6750,7 @@ var HeroDetail = class extends Modal {
     this.powerText.setText(STR.powerBig(fmt(st.power)));
     fit(this.passiveText.setText(this.passive(h, st)), SHOW_W);
     const pts = pointsAvailable(h);
-    this.pointsText.setText(STR.pointsAvail(pts)).setColor(pts > 0 ? TXT.good : TXT.dim);
+    fit(this.pointsText.setText(STR.pointsAvail(pts)).setColor(pts > 0 ? TXT.good : TXT.dim), 160);
     const rc = resetCost(h);
     this.resetBtn.setLabel(STR.resetBtn(fmt(rc))).setEnabled(pointsSpent(h) > 0 && economy.gold >= rc);
     const caps = BALANCE.attributes.caps;
@@ -6708,6 +6765,10 @@ var HeroDetail = class extends Modal {
     });
     fit(this.extraText.setText(STR.extraLine(st.range, st.bombs, st.moveSpeed.toFixed(1).replace(".", ","), nextRangeLevel(h))), W3 - 60);
     this.attrView.forEach((o) => o.setVisible(this.view === "attr"));
+    if (this.view === "attr" && this.hero) {
+      this.autoOn.setVisible(!!this.hero.autoPoints);
+      this.autoOff.setVisible(!this.hero.autoPoints);
+    }
     this.equipView.forEach((o) => o.setVisible(this.view === "equip"));
     this.abilView.forEach((o) => o.setVisible(this.view === "abil"));
     this.tabBtns.forEach((b) => {
@@ -8719,7 +8780,7 @@ function recover(dt, onField) {
   }
 }
 function applyOfflineRecovery(seconds) {
-  const secs = Math.min(Math.max(0, seconds), (BALANCE.house.offlineCapHours + economy.treeSum("offlineHours") + premiumOfflineHours()) * 3600);
+  const secs = Math.min(Math.max(0, seconds), (BALANCE.house.offlineCapHours + premiumOfflineHours()) * 3600);
   if (secs <= 0) return;
   const none = /* @__PURE__ */ new Set();
   const steps = 20;
@@ -17774,7 +17835,7 @@ var UIScene = class extends Phaser.Scene {
     economy.pendingOffline = null;
     const items = [];
     const b = r.bonus || {};
-    const pct2 = Math.round((BALANCE.offline.efficiency + economy.treeSum("offlineEff")) * 100);
+    const pct2 = Math.round(BALANCE.offline.efficiency * 100);
     if (r.gold > 0) items.push({ icon: "coin", text: STR.offlineGold(goldFull(r.gold)), color: TXT.gold, note: STR.offlineGoldNote(pct2) });
     if (r.minerals > 0) {
       items.push({ icon: `ore_${r.world}`, text: STR.offlineOre(fmt(r.minerals), WORLDS[r.world].mineral.name), note: STR.offlineOreNote });
@@ -19134,9 +19195,9 @@ function formatDuration(secs) {
 function applyOfflineGains(seconds) {
   const O = BALANCE.offline;
   if (!(seconds >= O.minSeconds)) return null;
-  const capHours = O.capHours + economy.treeSum("offlineHours") + premiumOfflineHours();
+  const capHours = O.capHours + premiumOfflineHours();
   const secs = Math.min(seconds, capHours * 3600);
-  const gold = Math.floor(economy.goldRate * secs * (O.efficiency + economy.treeSum("offlineEff")));
+  const gold = Math.floor(economy.goldRate * secs * O.efficiency);
   const minerals = Math.floor(secs / 3600 * O.mineralsPerHour);
   if (gold > 0) economy.addGold(gold);
   if (minerals > 0) economy.addMineral(economy.world, minerals);
