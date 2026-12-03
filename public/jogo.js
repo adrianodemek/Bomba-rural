@@ -310,8 +310,14 @@ var BALANCE = {
     // Nível do item = índice da fase + 50 por dificuldade (máx. 300).
     levelPerDifficulty: 50,
     // Drops lacrados
-    chestSealedChance: 0.15,
-    stageSealedChance: 0.1,
+    // 02/12: vinha ~145 lacrados por dia (sorte alta = quase todo baú dava lacrado). Agora a sorte/árvore só
+    // ajudam um pouco e há um teto por baú.
+    chestSealedChance: 0.05,
+    chestSealedLuckShare: 0.3,
+    // parte da sorte (+ árvore + Caça-Tesouro) que vira chance de lacrado
+    chestSealedMax: 0.15,
+    // teto da chance de lacrado por baú
+    stageSealedChance: 0.05,
     rewardChestSealed: 1,
     // Equipamentos exclusivos de classe (src/data/exclusive.js): só a classe dona equipa, valem mais e são negociáveis.
     exclusive: {
@@ -2744,7 +2750,7 @@ function activeSetBonuses(items) {
 }
 function revealSealed() {
   if (economy.sealed.length === 0) return { error: "none" };
-  if (economy.items.length >= I.inventoryMax) return { error: "full" };
+  if (economy.bagCount() >= I.inventoryMax) return { error: "full" };
   const s = economy.sealed.shift();
   const ex = s.ex || Math.random() < I.exclusive.revealChance;
   const item = economy.addItem(rollItem(s.ilvl, s.world, { diff: s.diff, cls: ex ? pick(EX_CLASS_IDS) : void 0 }));
@@ -3306,6 +3312,19 @@ var Economy = class extends Phaser.Events.EventEmitter {
     return this.items.find((it) => it.uid === uid) || null;
   }
   // Herói que está usando o item (ou null).
+  // Itens equipados não ficam na bolsa (só na ficha do herói) e não contam no limite do inventário.
+  equippedUids() {
+    const set = /* @__PURE__ */ new Set();
+    for (const h of this.heroes) for (const u of Object.values(h.gear || {})) set.add(u);
+    return set;
+  }
+  bagItems() {
+    const eq = this.equippedUids();
+    return this.items.filter((it) => !eq.has(it.uid));
+  }
+  bagCount() {
+    return this.bagItems().length;
+  }
   equippedBy(itemUid) {
     return this.heroes.find((h) => Object.values(h.gear || {}).includes(itemUid)) || null;
   }
@@ -7977,7 +7996,7 @@ var LootSystem = class {
     }
     if (obj.type === "chest") {
       const bonus = luck + economy.treeSum("chestPct") + (ab.treasure || 0);
-      if (Math.random() < BALANCE.items.chestSealedChance + bonus) {
+      if (Math.random() < sealedChestChance(bonus)) {
         const ex = economy.mode === "endless" && Math.random() < BALANCE.items.exclusive.abyssChance;
         economy.addSealed(1, currentItemLevel(), economy.arenaWorld, ex);
         this.fly("sealed", x, y, 4, HUD.bag, "sealed-arrive");
@@ -8062,6 +8081,10 @@ var LootSystem = class {
     });
   }
 };
+function sealedChestChance(bonus) {
+  const I2 = BALANCE.items;
+  return Math.min(I2.chestSealedMax ?? 1, I2.chestSealedChance + bonus * (I2.chestSealedLuckShare ?? 1));
+}
 
 // src/systems/Pathfinding.js
 var DIRS2 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -12107,10 +12130,10 @@ var InventoryPanel = class extends Panel {
       slot: (a, b) => GEAR_SLOTS.findIndex((g) => g.type === a.slot) - GEAR_SLOTS.findIndex((g) => g.type === b.slot) || b.rarity - a.rarity,
       power: (a, b) => itemPower(b) - itemPower(a)
     }[this.sort];
-    return [...economy.items].sort((a, b) => by(a, b) || a.uid - b.uid);
+    return economy.bagItems().sort((a, b) => by(a, b) || a.uid - b.uid);
   }
   pages() {
-    return Math.max(1, Math.ceil(economy.items.length / (BAG_COLS * BAG_ROWS)));
+    return Math.max(1, Math.ceil(economy.bagCount() / (BAG_COLS * BAG_ROWS)));
   }
   turn(d) {
     this.page = Phaser.Math.Wrap(this.page + d, 0, this.pages());
@@ -12144,7 +12167,7 @@ var InventoryPanel = class extends Panel {
         c.label.setColor(it ? TXT.main : TXT.dim);
       });
     }
-    this.bagTitle.setText(STR.itemsTitle(economy.items.length, BALANCE.items.inventoryMax));
+    this.bagTitle.setText(STR.itemsTitle(economy.bagCount(), BALANCE.items.inventoryMax));
     this.page = Math.min(this.page, this.pages() - 1);
     this.pageText.setText(`${this.page + 1}/${this.pages()}`);
     this.sortBtn.setLabel(STR.sortBy[this.sort]);
@@ -12171,7 +12194,7 @@ var InventoryPanel = class extends Panel {
       c.plus.setText(`+${it.plus}`);
       if (owner) c.owner.setFillStyle(PALETTES[owner.palette].color);
     });
-    this.revealBtn.setLabel(STR.revealN(economy.sealed.length)).setEnabled(economy.sealed.length > 0 && economy.items.length < BALANCE.items.inventoryMax);
+    this.revealBtn.setLabel(STR.revealN(economy.sealed.length)).setEnabled(economy.sealed.length > 0 && economy.bagCount() < BALANCE.items.inventoryMax);
   }
 };
 
