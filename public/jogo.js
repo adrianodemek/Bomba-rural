@@ -311,13 +311,14 @@ var BALANCE = {
     levelPerDifficulty: 50,
     // Drops lacrados
     // 02/12: vinha ~145 lacrados por dia (sorte alta = quase todo baú dava lacrado). Agora a sorte/árvore só
-    // ajudam um pouco e há um teto por baú.
-    chestSealedChance: 0.05,
-    chestSealedLuckShare: 0.3,
+    // ajudam um pouco e há um teto por baú. Os garantidos (chefe, baú de recompensa, Abismo, passe) não mudam.
+    // Simulado (jogador dedicado, ~3 h/dia): ~15 lacrados por dia, ~890 em 60 dias (antes ~8.800).
+    chestSealedChance: 0.012,
+    chestSealedLuckShare: 0.1,
     // parte da sorte (+ árvore + Caça-Tesouro) que vira chance de lacrado
-    chestSealedMax: 0.15,
+    chestSealedMax: 0.03,
     // teto da chance de lacrado por baú
-    stageSealedChance: 0.05,
+    stageSealedChance: 0.02,
     rewardChestSealed: 1,
     // Equipamentos exclusivos de classe (src/data/exclusive.js): só a classe dona equipa, valem mais e são negociáveis.
     exclusive: {
