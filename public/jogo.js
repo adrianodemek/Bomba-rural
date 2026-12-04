@@ -31,7 +31,8 @@ var BALANCE = {
     // chance de um tile livre ter objeto (0,39 sem blocos fixos ≈ mesma quantidade de antes)
     weights: { rock: 60, tree: 22, vein: 14, chest: 4 },
     // sorteio do tipo de objeto
-    baseHp: { rock: 10, tree: 8, vein: 20, chest: 30 },
+    baseHp: { rock: 12, tree: 9.5, vein: 24, chest: 36 },
+    // ×1,18 (04/12): o Poder recomendado passa a ser o real (100% ≈ 2★)
     // Vida dos objetos: (1 + 0,35 × fase) × 1,015^fase (conta mundos anteriores). A parte composta faz os
     // mundos finais exigirem mais preparo; o ouro acompanha a vida, então farmar sempre rende.
     hpGrowthPerStage: 0.35,
@@ -46,6 +47,8 @@ var BALANCE = {
     // Estrelas por tempo: 3★ até (objetos × par3 + extra do chefe) segundos; 2★ até o dobro.
     starPar3PerObject: 0.9,
     // ~1 bomba por objeto = 3★; no nível certo da fase (2 a 3 bombas) dá 2★
+    starPar2Mult: 1.5,
+    // 2★ até 1,5× o tempo das 3★ (era 2×). Medido no jogo (04/12): 70% do Poder recomendado = 1★, 100% = 2★, ~120% = 3★
     // Começo mais suave (alcance 1): nas primeiras fases do jogo os objetos têm menos vida
     // e o tempo das estrelas é mais folgado. O efeito some aos poucos até a fase 'stages'.
     earlyEase: { stages: 10, hpMult: 0.65, parMult: 1.6 },
@@ -115,7 +118,10 @@ var BALANCE = {
     // teto de casas por segundo (antes 6,5)
     // Alcance da bomba (em casas): papel + raridade + marcos de evolução.
     // +1 ao chegar em cada nível de levelSteps e +1 com starStep estrelas (fusão). Nunca passa de max.
-    range: { levelSteps: [10, 30, 100, 250], starStep: 3, max: 7 },
+    // Alcance (04/12): todo herói começa com 1; +1 com 3 estrelas; +1 com Explosão Larga no nível 5; teto 3.
+    // Dano por casa de distância: 1ª 100%, 2ª 50%, 3ª 25%. Os marcos de nível dão Ataque em vez de alcance.
+    range: { starStep: 3, blastLevel: 5, max: 3, falloff: [1, 0.5, 0.25] },
+    attackMilestones: { levels: [10, 30, 100, 250], pct: 0.05 },
     pointsPerLevel: 3,
     abilityPointEvery: 25,
     // 1 ponto de habilidade no nível 1 e mais 1 a cada 25 níveis
@@ -164,11 +170,11 @@ var BALANCE = {
   // Raridades, da mais comum à mais rara (índice 0 a 4).
   // mult: Ataque e Energia · pctMult: atributos em % · speedMult: Velocidade
   rarities: [
-    { mult: 1, pctMult: 1, speedMult: 1, bombs: 1, rangeBonus: 0, summonChance: 60 },
-    { mult: 1.3, pctMult: 1.15, speedMult: 1.05, bombs: 1, rangeBonus: 0, summonChance: 25 },
-    { mult: 1.7, pctMult: 1.3, speedMult: 1.1, bombs: 2, rangeBonus: 0, summonChance: 11 },
-    { mult: 2.3, pctMult: 1.5, speedMult: 1.15, bombs: 2, rangeBonus: 1, summonChance: 3.5 },
-    { mult: 3.2, pctMult: 1.75, speedMult: 1.2, bombs: 3, rangeBonus: 1, summonChance: 0.5 }
+    { mult: 1, pctMult: 1, speedMult: 1, bombs: 1, summonChance: 60 },
+    { mult: 1.3, pctMult: 1.15, speedMult: 1.05, bombs: 1, summonChance: 25 },
+    { mult: 1.7, pctMult: 1.3, speedMult: 1.1, bombs: 2, summonChance: 11 },
+    { mult: 2.3, pctMult: 1.5, speedMult: 1.15, bombs: 2, summonChance: 3.5 },
+    { mult: 3.2, pctMult: 1.75, speedMult: 1.2, bombs: 3, summonChance: 0.5 }
   ],
   // Rank = qualidade da rolagem na invocação, separada da raridade (E pior, S melhor).
   ranks: [
@@ -185,8 +191,8 @@ var BALANCE = {
     // +6% de Ataque por nível
     milestoneEvery: 25,
     // marco de nível: a cada 25 níveis o Ataque do herói × milestoneMult
-    milestoneMult: 1.6,
-    // 1.4 → 1.6 (02/12): a árvore virou só ajuda (+1% por ponto); o marco de nível segura o ritmo
+    milestoneMult: 1.57,
+    // 04/12: alcance limitado + vida ×1,18; simulado: Inferno no dia 67 (pedido do usuário)
     energyPerLevel: 0.03,
     // +3% de Energia por nível
     speedPerLevel: 6e-3,
@@ -237,8 +243,8 @@ var BALANCE = {
     }
   },
   loot: {
-    goldPerHp: 0.065,
-    // 0.05 → 0.065 (02/12): o ouro da árvore caiu (+1% por ponto); simulado: Inferno no dia 60
+    goldPerHp: 0.062,
+    // 04/12: junto com o alcance limitado; simulado: Inferno no dia 67
     typeMult: { rock: 1, tree: 1, vein: 3, chest: 8, boss: 1 },
     rewardGrowthPerStage: 0.12,
     coinFlyMs: 550,
@@ -2620,7 +2626,7 @@ var Grid = class {
   // Para no pilar; para no primeiro objeto ou bomba de cada direção (incluindo-o).
   // "pierce" = quantos objetos a explosão atravessa por direção (Especialista).
   cross(x, y, range, pierce = 0) {
-    const res = { tiles: [{ x, y }], objects: [], bombs: [] };
+    const res = { tiles: [{ x, y }], objects: [], bombs: [], dist: /* @__PURE__ */ new Map() };
     for (const [dx, dy] of DIRS) {
       let hits = 0;
       for (let s = 1; s <= range; s++) {
@@ -2630,7 +2636,9 @@ var Grid = class {
         res.tiles.push({ x: nx, y: ny });
         const i = this.idx(nx, ny);
         if (this.objects[i]) {
-          if (!res.objects.includes(this.objects[i])) res.objects.push(this.objects[i]);
+          const o = this.objects[i];
+          if (!res.objects.includes(o)) res.objects.push(o);
+          if (!res.dist.has(o) || res.dist.get(o) > s) res.dist.set(o, s);
           hits += 1;
           if (hits > pierce) break;
           continue;
@@ -2859,7 +2867,7 @@ var ABILITIES = {
   double: { role: "attacker", name: "Pavio Duplo", per: 0.03, desc: (v) => `${pct(v)} de chance da bomba explodir de novo` },
   fury: { role: "attacker", name: "F\xFAria", per: 0.04, desc: (v) => `+${pct(v)} de Ataque com energia acima de 50%` },
   execute: { role: "attacker", name: "Golpe Final", per: 0.08, desc: (v) => `+${pct(v)} de dano em objetos com menos de 35% de HP` },
-  blast: { role: "attacker", name: "Explos\xE3o Larga", per: 0.04, desc: (v) => `${pct(v)} de chance de +1 de alcance na bomba` },
+  blast: { role: "attacker", name: "Explos\xE3o Larga", per: 0, desc: (v, l) => l >= 5 ? "+1 de alcance na bomba (at\xE9 3 casas)" : `+1 de alcance na bomba no n\xEDvel 5 (falta${5 - l > 1 ? "m" : ""} ${5 - l})` },
   // Suporte (afetam aliados dentro da aura)
   wideAura: { role: "support", name: "Aura Ampliada", per: 0.03, bonus10: "radius", desc: (v, l) => `+${pct(v)} na aura de Ataque${l >= 10 ? " e +1 de raio" : ""}` },
   stamina: { role: "support", name: "Revigorar", per: 0.03, desc: (v) => `Aliados: ${pct(v)} de chance da bomba n\xE3o gastar energia` },
@@ -2931,7 +2939,7 @@ function computeStats(hero, accountLevel = 0, gear = [], acct = null) {
   const gb = gear.length ? gearBonus(gear) : { flat: {}, pct: {} };
   const ac = acct || { flat: {}, pct: {} };
   const eq = (id, v) => (v + (gb.flat[id] || 0) + (ac.flat[id] || 0)) * (1 + (gb.pct[id] || 0) + (ac.pct[id] || 0));
-  const milestone = Math.pow(L7.milestoneMult || 1, Math.floor(hero.level / (L7.milestoneEvery || 1e9)));
+  const milestone = Math.pow(L7.milestoneMult || 1, Math.floor(hero.level / (L7.milestoneEvery || 1e9))) * Math.pow(1 + A.attackMilestones.pct, A.attackMilestones.levels.filter((lv) => hero.level >= lv).length);
   const attackRaw = eq("attack", (b.attack * rar.mult * rank.mult * star * (1 + L7.attackPerLevel * (hero.level - 1)) + pts("attack")) * milestone);
   const attack = attackRaw * powderMult(accountLevel);
   const energy = eq("energy", b.energy * rar.mult * rank.mult * star * (1 + L7.energyPerLevel * (hero.level - 1)) + pts("energy"));
@@ -2970,22 +2978,23 @@ function effectivePower(s, ab = s.abil || {}) {
   const crit = 1 + Math.min(100, s.critChance) / 100 * (s.critDamage / 100);
   const pen = (1 - P3.refArmor * (1 - Math.min(80, s.penetration) / 100)) / (1 - P3.refArmor);
   const bombs = 1 + P3.bombStep * (s.bombs - 1);
-  const range = 1 + P3.rangeStep * (s.range - 1 + (ab.blast || 0));
+  const fo = A.range.falloff;
+  let extra = 0;
+  for (let i = 1; i < s.range; i++) extra += fo[i] ?? 0;
+  const range = 1 + P3.rangeStep * extra;
   const pace = Math.pow(s.moveSpeed / P3.speedRef, P3.speedExp) * (1 + s.cooldown / 100 * P3.fuseCut);
   const abil = (1 + 0.37 * (ab.crusher || 0)) * (1 + 0.3 * (ab.fury || 0)) * (1 + 0.5 * (ab.double || 0)) * (1 + 0.15 * (ab.execute || 0)) * (1 + 0.15 * (ab.shrapnel || 0)) * (1 + 0.15 * (ab.chain || 0));
   return P3.k * s.attack * crit * pen * bombs * range * pace * abil;
 }
 function rangeOf(hero, role, rar) {
   const R2 = A.range;
-  const fromLevel = R2.levelSteps.filter((lv) => hero.level >= lv).length;
   const fromStars = hero.stars >= R2.starStep ? 1 : 0;
-  return Math.min(R2.max, role.range + rar.rangeBonus + fromLevel + fromStars);
+  const blast = (hero.abilities || []).find((a) => a.id === "blast");
+  const fromBlast = blast && blast.lvl >= R2.blastLevel ? 1 : 0;
+  return Math.min(R2.max, role.range + fromStars + fromBlast);
 }
 function nextRangeLevel(hero) {
-  const role = BALANCE.roles[hero.role];
-  const rar = BALANCE.rarities[hero.rarity];
-  if (rangeOf(hero, role, rar) >= A.range.max) return null;
-  return A.range.levelSteps.find((lv) => hero.level < lv) ?? null;
+  return null;
 }
 function levelCap(hero) {
   const L7 = BALANCE.levels;
@@ -4258,7 +4267,7 @@ var STR = {
   releaseBlocked: "N\xE3o d\xE1 para liberar: ele est\xE1 em campo ou voc\xEA tem s\xF3 3 her\xF3is",
   released: (name, e) => `${name} foi liberado: +${e} ess\xEAncia`,
   powerBig: (p) => `Poder ${p}`,
-  extraLine: (range, bombs, move, next) => `Alcance ${range} \xB7 Bombas ${bombs} \xB7 ${move} casas/s${next ? `  (alcance +1 no nv ${next})` : ""}`,
+  extraLine: (range, bombs, move) => `Alcance ${range} \xB7 Bombas ${bombs} \xB7 ${move} casas/s`,
   rangeUp: (name, r) => `${name}: alcance subiu para ${r}!`,
   passiveCollect: (c, r) => `Passiva: +${Math.round(c * 100)}% de ouro perto dele (raio ${r})`,
   passiveAura: (p, r) => `Passiva: aliados por perto ganham +${Math.round(p * 100)}% de Ataque (raio ${r})`,
@@ -4889,7 +4898,7 @@ Melhor da semana: ${best}`,
     summon: "Invoque um her\xF3i",
     reveal: "Revele o item lacrado no Invent\xE1rio",
     equip: "Equipe um item num her\xF3i (aba Equip.)",
-    level10: "Leve um her\xF3i ao n\xEDvel 10: alcance 2!",
+    level10: "Leve um her\xF3i ao n\xEDvel 10: +5% de Ataque!",
     stage6: "Conclua a Fase 6",
     tree: "Compre uma melhoria em Habilidades",
     stage10: "Conclua a Fase 10",
@@ -8615,11 +8624,12 @@ var BombSystem = class {
     const attack = hero.attack;
     const ab = st.abil;
     const aura = hero.aura;
-    const range = hero.range + (Math.random() < (ab.blast || 0) ? 1 : 0);
+    const range = hero.range;
+    const fo = BALANCE.attributes.range.falloff;
     const pierce = hero.pierce;
     const hit = grid.cross(hero.tx, hero.ty, range, pierce);
     const planned = hit.objects.map((o) => {
-      const dmg = hero.dmgVs(o, attack);
+      const dmg = hero.dmgVs(o, attack) * (fo[(hit.dist.get(o) || 1) - 1] ?? 0.25);
       o.pending += dmg;
       return { o, dmg };
     });
@@ -8696,7 +8706,8 @@ var BombSystem = class {
       const d = Math.abs(t.x - bomb.x) + Math.abs(t.y - bomb.y);
       this.showBoom(t.x, t.y, crit, d, bomb.range);
     });
-    hit.objects.forEach((o) => scene.damageObject(o, this.damageFor(bomb, o, mult), bomb.owner, crit));
+    const fo = BALANCE.attributes.range.falloff;
+    hit.objects.forEach((o) => scene.damageObject(o, this.damageFor(bomb, o, mult * (fo[(hit.dist.get(o) || 1) - 1] ?? 0.25)), bomb.owner, crit));
     hit.bombs.forEach((b) => scene.time.delayedCall(BALANCE.bomb.chainDelayMs, () => {
       b.chained = true;
       this.explode(b);
@@ -10611,7 +10622,7 @@ var BattleScene = class extends Phaser.Scene {
     const gi = economy.world * S2.stagesPerWorld + economy.stage;
     const ease = economy.mode === "campaign" && economy.difficulty === 0 ? earlyEase(gi, "parMult") : 1;
     const p3 = (this.grid.total * S2.starPar3PerObject + (this.isBossStage() ? S2.starBossExtraSec : 0)) * ease;
-    return [p3, p3 * 2];
+    return [p3, p3 * (S2.starPar2Mult || 2)];
   }
   starsFor(sec) {
     const [p3, p2] = this.starPars();
