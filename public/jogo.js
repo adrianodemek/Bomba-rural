@@ -191,8 +191,8 @@ var BALANCE = {
     // +6% de Ataque por nível
     milestoneEvery: 25,
     // marco de nível: a cada 25 níveis o Ataque do herói × milestoneMult
-    milestoneMult: 1.57,
-    // 04/12: alcance limitado + vida ×1,18; simulado: Inferno no dia 67 (pedido do usuário)
+    milestoneMult: 1.6,
+    // 05/12: máx. 5 em campo e equipe única na Campanha; simulado: Inferno no dia 65
     energyPerLevel: 0.03,
     // +3% de Energia por nível
     speedPerLevel: 6e-3,
@@ -243,8 +243,8 @@ var BALANCE = {
     }
   },
   loot: {
-    goldPerHp: 0.062,
-    // 04/12: junto com o alcance limitado; simulado: Inferno no dia 67
+    goldPerHp: 0.065,
+    // 05/12: junto com o máx. 5 em campo; simulado: Inferno no dia 65
     typeMult: { rock: 1, tree: 1, vein: 3, chest: 8, boss: 1 },
     rewardGrowthPerStage: 0.12,
     coinFlyMs: 550,
@@ -655,8 +655,14 @@ var BALANCE = {
     // Comando do Esquadrão (Metas → Missões): total de estrelas da conta que libera +1 herói em campo por equipe.
     // Calibrado no simulador (dedicado 3 h/dia): 4ª vaga na 1ª sessão, 5ª ~dia 2, 6ª ~dia 6, 7ª ~dia 20, 8ª ~dia 50.
     starSlots: [30, 250, 400, 650, 950, 1250],
-    unlockWorld: [null, 0, 2],
-    // Equipe B: vencer o Chefe do Mundo 1 (Fácil) · Equipe C: Chefe do Mundo 3
+    // 05/12: no máximo 5 em campo. As metas de estrelas dão vaga em campo ('field') ou +1 cápsula na Casa ('capsule';
+    // se a Casa já estiver completa, vira cristais).
+    starRewards: ["field", "capsule", "field", "capsule", "capsule", "capsule"],
+    maxField: 5,
+    capsuleFallbackCrystals: 100,
+    // Equipe 0 = Campanha (cada herói numa só). 1 = formação do Colosso, 2 = formação do Abismo: o mesmo herói pode
+    // estar nas duas; liberam junto com o Colosso/Abismo. Formação vazia = entra a equipe da Campanha.
+    unlockWorld: [null, null, null],
     readyRatio: 0.5,
     // herói entra em campo com pelo menos 50% de energia
     checkEverySec: 1
@@ -3217,7 +3223,7 @@ var Economy = class extends Phaser.Events.EventEmitter {
     this.world = 0;
     this.stage = 1;
     this.difficulty = 0;
-    this.activeTeam = 0;
+    this.formations = { 1: [], 2: [] };
     this.capsulesUnlocked = BALANCE.house.startUnlocked;
     this.recoveryLevel = 0;
     this.nextUid = 1;
@@ -3386,9 +3392,18 @@ var Economy = class extends Phaser.Events.EventEmitter {
   // A Equipe A existe desde o início; B e C abrem ao vencer o Chefe de um mundo no Fácil.
   teamUnlocked(t) {
     if (t === 0 || t === null || t === void 0) return true;
-    if (this.teamsGranted.includes(t)) return true;
-    const w = BALANCE.teams.unlockWorld[t];
-    return w !== void 0 && w !== null && this.progress[0][w] >= this.spw;
+    return this.endlessUnlocked();
+  }
+  // Equipe em campo pelo modo: Campanha (0), Colosso (1), Abismo (2). Formação vazia → Campanha.
+  get activeTeam() {
+    const t = this.mode === "colossus" ? 1 : this.mode === "endless" ? 2 : 0;
+    return t && this.teamUnlocked(t) && this.teamMembers(t).length ? t : 0;
+  }
+  set activeTeam(v) {
+  }
+  // O herói está nessa equipe/formação?
+  inTeam(h, t) {
+    return t === 0 ? h.team === 0 : (this.formations[t] || []).includes(h.uid);
   }
   get teamsOpen() {
     let n = 0;
@@ -3403,7 +3418,13 @@ var Economy = class extends Phaser.Events.EventEmitter {
   }
   // Vagas por equipe: base + vagas do Comando do Esquadrão (liberadas por estrelas em Metas; máx. 9).
   get teamSlots() {
-    return Math.min(9, BALANCE.teams.startSlots + this.starSlots);
+    const T2 = BALANCE.teams;
+    const field = T2.starRewards.slice(0, this.starSlots).filter((r) => r === "field").length;
+    return Math.min(T2.maxField, T2.startSlots + field);
+  }
+  // Recompensa da próxima meta de estrelas: 'field' ou 'capsule'.
+  starRewardAt(i) {
+    return BALANCE.teams.starRewards[i] || "field";
   }
   // Próxima vaga do Comando: quantas estrelas pede e se já pode liberar. null = todas liberadas.
   starSlotNext() {
@@ -3411,14 +3432,16 @@ var Economy = class extends Phaser.Events.EventEmitter {
     if (this.starSlots >= list.length) return null;
     const target = list[this.starSlots];
     const have = this.totalStars();
-    return { target, have, ready: have >= target, index: this.starSlots };
+    return { target, have, ready: have >= target, index: this.starSlots, reward: this.starRewardAt(this.starSlots) };
   }
   claimStarSlot() {
     const n = this.starSlotNext();
     if (!n || !n.ready) return false;
     this.starSlots += 1;
+    if (n.reward === "capsule") this.grantStarCapsule();
     this.emit("teams");
-    return true;
+    this.emit("house");
+    return n.reward;
   }
   // ---------- Elenco ----------
   get heroSlots() {
@@ -3458,7 +3481,14 @@ var Economy = class extends Phaser.Events.EventEmitter {
     return this.heroes.find((h) => h.uid === uid) || null;
   }
   teamMembers(team) {
-    return this.heroes.filter((h) => h.team === team);
+    if (!team) return this.heroes.filter((h) => h.team === 0);
+    return (this.formations[team] || []).map((u) => this.heroByUid(u)).filter((h) => h && !this.onExpedition(h.uid));
+  }
+  // Meta de estrelas de cápsula: abre a próxima cápsula da Casa (se já estão todas, dá cristais).
+  grantStarCapsule() {
+    const H3 = BALANCE.house;
+    if (this.capsulesUnlocked < H3.capsules) this.capsulesUnlocked += 1;
+    else this.addCrystals(BALANCE.teams.capsuleFallbackCrystals);
   }
   // ---------- Moedas ----------
   addGold(amount) {
@@ -3776,7 +3806,8 @@ var Economy = class extends Phaser.Events.EventEmitter {
       world: this.world,
       stage: this.stage,
       difficulty: this.difficulty,
-      activeTeam: this.activeTeam,
+      formations: { 1: [...this.formations[1]], 2: [...this.formations[2]] },
+      starCapsDone: true,
       capsulesUnlocked: this.capsulesUnlocked,
       recoveryLevel: this.recoveryLevel,
       nextUid: this.nextUid,
@@ -3833,7 +3864,6 @@ var Economy = class extends Phaser.Events.EventEmitter {
     this.world = int(d.world, 0);
     this.stage = Math.max(1, int(d.stage, 1));
     this.difficulty = int(d.difficulty, 0);
-    this.activeTeam = int(d.activeTeam, 0) % BALANCE.teams.count;
     this.capsulesUnlocked = Phaser.Math.Clamp(int(d.capsulesUnlocked, BALANCE.house.startUnlocked), 1, BALANCE.house.capsules);
     this.recoveryLevel = Math.min(int(d.recoveryLevel, 0), BALANCE.house.recoveryUpgrade.maxLevel ?? Infinity);
     this.capsules = new Array(BALANCE.house.capsules).fill(null);
@@ -4015,12 +4045,24 @@ var Economy = class extends Phaser.Events.EventEmitter {
     const unlockedNow = Object.entries(BALANCE.unlocks).filter(([, need]) => this.progress[0][0] >= need).map(([id]) => id);
     this.unlockSeen = Array.isArray(d.unlockSeen) ? d.unlockSeen.filter((id) => id in BALANCE.unlocks) : unlockedNow;
     const valid = (a) => Array.isArray(a) ? a.filter((t) => Number.isInteger(t) && t > 0 && t < BALANCE.teams.count) : null;
-    this.teamsGranted = valid(d.teamsGranted) ?? [...new Set(this.heroes.filter((h) => h.team > 0).map((h) => h.team))];
+    this.teamsGranted = valid(d.teamsGranted) ?? [];
     this.teamsSeen = valid(d.teamsSeen) ?? [1, 2].filter((t) => this.teamUnlocked(t));
+    const uids = new Set(this.heroes.map((h) => h.uid));
+    const fm = d.formations || {};
+    this.formations = { 1: [], 2: [] };
+    for (const t of [1, 2]) {
+      const saved = Array.isArray(fm[t]) ? fm[t] : this.heroes.filter((h) => h.team === t).map((h) => h.uid);
+      this.formations[t] = [...new Set(saved.filter((u) => uids.has(u)))].slice(0, this.teamSlots);
+    }
     this.heroes.forEach((h) => {
-      if (h.team !== null && !this.teamUnlocked(h.team)) h.team = null;
+      if (h.team !== null && h.team !== 0) h.team = null;
     });
-    if (!this.teamUnlocked(this.activeTeam)) this.activeTeam = 0;
+    this.heroes.filter((h) => h.team === 0).slice(this.teamSlots).forEach((h) => {
+      h.team = null;
+    });
+    if (!d.starCapsDone) {
+      for (let i = 0; i < this.starSlots; i++) if (this.starRewardAt(i) === "capsule") this.grantStarCapsule();
+    }
     const cd = d.clanDraft;
     this.clanDraft = cd && typeof cd.emblem === "string" && /^[0-9a-f]{64}$/.test(cd.emblem) ? {
       name: typeof cd.name === "string" ? cd.name.slice(0, 18) : "",
@@ -4113,7 +4155,8 @@ var TXT = {
 };
 
 // src/config/strings.js
-var L = (t) => "ABC"[t] ?? "\u2013";
+var TEAM_NAMES = ["Campanha", "Colosso", "Abismo"];
+var L = (t) => TEAM_NAMES[t] ?? "\u2013";
 var STR = {
   stageLabel: (world, stage, total, zone) => `${world}${zone ? ` \xB7 ${zone}` : ""} \xB7 Fase ${stage}/${total}`,
   teamAndDifficulty: (t, d) => `Equipe ${L(t)} \xB7 ${d}`,
@@ -4285,9 +4328,12 @@ var STR = {
 ${g} ouro \xB7 ${e} ess.`,
   invTab: "Invent\xE1rio",
   fuseShort: "Fundir \u2605",
-  teamBtn: (l) => `Equipe ${l}`,
-  teamBtnNone: "Equipe",
-  teamPickTitle: "Escolher equipe",
+  teamBtn: (l) => l,
+  teamBtnNone: "Equipes",
+  teamPickTitle: "Equipes do her\xF3i",
+  teamPickSub: "Campanha: uma vaga s\xF3 \xB7 Colosso e Abismo: pode repetir",
+  teamPickToggleOn: "\u2713 Est\xE1",
+  teamPickToggleOff: "Colocar",
   teamPickNone: "Fora das equipes",
   teamPickNoneInfo: "Fica no elenco, sem entrar em campo",
   teamPickCount: (n, max) => `${n}/${max} her\xF3is`,
@@ -4349,15 +4395,15 @@ ${g} ouro \xB7 ${e} ess.`,
   expPremiumBtn: "Ver o Passe",
   openAllChests: (n) => `Abrir todos (${n})`,
   chestsAllTitle: (n) => `${n} ba\xFAs abertos!`,
-  teamLocked: (t, w) => `A Equipe ${"ABC"[t]} libera ao vencer o Chefe do Mundo ${w} no F\xE1cil`,
-  teamUnlockTitle: "Nova equipe liberada!",
-  teamUnlockDesc: (t) => `Monte a Equipe ${"ABC"[t]} na ficha dos her\xF3is. Quando uma equipe cansa, a pr\xF3xima entra em campo e a batalha n\xE3o para.`,
-  teamUnlockItem: (t) => `Equipe ${"ABC"[t]}`,
-  goalTeam: (t, w) => `Ven\xE7a o Chefe do Mundo ${w} (F\xE1cil) para liberar a Equipe ${"ABC"[t]}`,
+  teamLocked: () => "As forma\xE7\xF5es do Colosso e do Abismo liberam ao vencer o Chefe do Mundo 1 no F\xE1cil",
+  teamUnlockTitle: "Forma\xE7\xF5es liberadas!",
+  teamUnlockDesc: () => "Monte uma forma\xE7\xE3o para o Colosso e outra para o Abismo. O mesmo her\xF3i pode estar nas duas e na Campanha.",
+  teamUnlockItem: () => "Forma\xE7\xF5es do Colosso e do Abismo",
+  goalTeam: () => "Ven\xE7a o Chefe do Mundo 1 (F\xE1cil) para liberar o Colosso e o Abismo",
   close: "Fechar",
   // Invocação
   summonNew: "Novo her\xF3i!",
-  joinedTeam: (t) => t === null ? "Todas as equipes est\xE3o cheias" : `Entrou na Equipe ${L(t)}`,
+  joinedTeam: (t) => t === null ? "A equipe da Campanha est\xE1 cheia" : "Entrou na equipe da Campanha",
   continue: "Continuar",
   summonAgain: (n) => `Invocar de novo (${n})`,
   // Casa
@@ -4719,13 +4765,13 @@ Mais forte? Toque em DESAFIAR CHEFE na arena.`,
   bonusClaimed: "B\xF4nus do dia coletado!",
   // Comando do Esquadrão: vagas em campo liberadas por estrelas
   cmdTitle: "Comando do Esquadr\xE3o",
-  cmdField: (n) => `Em campo: ${n}/9`,
-  cmdNext: (t) => `Pr\xF3xima vaga: junte ${t} estrelas`,
-  cmdMax: "Todas as vagas liberadas!",
-  cmdTip: "Cada vaga d\xE1 +1 her\xF3i em campo por equipe. Estrelas v\xEAm de concluir as fases r\xE1pido: suba o n\xEDvel e equipe seus her\xF3is para fazer 3 estrelas.",
+  cmdField: (n) => `Em campo: ${n}/5`,
+  cmdNext: (t, r) => `${r === "capsule" ? "Pr\xF3xima: +1 c\xE1psula na Casa" : "Pr\xF3xima: +1 her\xF3i em campo"} \xB7 ${t} estrelas`,
+  cmdMax: "Todas as metas conquistadas!",
+  cmdTip: "As metas d\xE3o +1 her\xF3i em campo (at\xE9 5) ou +1 c\xE1psula na Casa (cansados recuperam mais r\xE1pido). Estrelas v\xEAm de concluir as fases r\xE1pido.",
   cmdBtn: "Liberar",
-  cmdClaimed: (n) => `Nova vaga! Agora ${n} her\xF3is em campo por equipe`,
-  cmdReady: "Nova vaga de her\xF3i dispon\xEDvel em Metas!",
+  cmdClaimed: (n, r) => r === "capsule" ? "Nova c\xE1psula na Casa!" : `Nova vaga! Agora ${n} her\xF3is em campo`,
+  cmdReady: "Meta de estrelas pronta em Metas!",
   achTier: (t, m) => `N\xEDvel ${t}/${m}`,
   achBtn: (c) => `+${c} cristais`,
   achDone: "Completa",
@@ -4823,7 +4869,7 @@ ${n} ${ore}`,
     s ? s === 1 ? "1 lacrado" : `${s} lacrados` : ""
   ].filter(Boolean).join(" \xB7 "),
   expPickTitle: "Mandar em expedi\xE7\xE3o",
-  pickerTitle: (t, n) => `Equipe ${t} \xB7 vaga ${n}`,
+  pickerTitle: (t, n) => `${t} \xB7 vaga ${n}`,
   pickerDetail: "Ver ficha",
   pickerRemove: "Tirar da equipe",
   pickerEmptySlot: "Vaga livre",
@@ -4833,10 +4879,10 @@ ${n} ${ore}`,
   pickerPut: "Colocar \u203A",
   pickerSwap: "Trocar \u203A",
   pickerNoTeam: "Sem equipe",
-  pickerInTeam: (t) => `Equipe ${t}`,
+  pickerInTeam: (t) => t,
   pickerFull: "Essa equipe j\xE1 est\xE1 cheia.",
-  pickerPlaced: (name, t) => `${name} entrou na Equipe ${"ABC"[t]}`,
-  pickerRemoved: (name) => `${name} saiu da equipe`,
+  pickerPlaced: (name, t) => `${name} entrou em ${L(t)}`,
+  pickerRemoved: (name) => `${name} saiu`,
   expNoHeroes: 'Nenhum her\xF3i dispon\xEDvel. Coloque her\xF3is em "Sem" equipe na ficha deles.',
   expSent: (name, h) => `${name} partiu por ${h} h`,
   expCollected: (name) => `${name} voltou da expedi\xE7\xE3o!`,
@@ -4860,7 +4906,7 @@ ${n} ${ore}`,
   colossusGo: "Enfrentar o Colosso",
   colossusNoTries: "Sem tentativas hoje. Volte amanh\xE3!",
   colossusLabel: (n) => `${n}`,
-  colossusTimer: (team, t) => `Equipe ${"ABC"[team] ?? "\u2013"} \xB7 ${t}`,
+  colossusTimer: (team, t) => `${L(team)} \xB7 ${t}`,
   colossusDamage: (d) => `Dano: ${d}`,
   colossusEndTitle: "Fim do combate",
   colossusEnd: (d, best) => `Dano causado: ${d}
@@ -5297,11 +5343,23 @@ function fuse(hero, onField) {
   return food;
 }
 function assignTeam(hero, team) {
+  if (team === 1 || team === 2) return setFormation(hero, team, true);
   if (team === hero.team) return true;
   if (team !== null && economy.onExpedition(hero.uid)) return false;
-  if (team !== null && !economy.teamUnlocked(team)) return false;
-  if (team !== null && economy.teamMembers(team).length >= economy.teamSlots) return false;
+  if (team !== null && economy.teamMembers(0).length >= economy.teamSlots) return false;
   hero.team = team;
+  economy.emit("roster");
+  economy.emit("teams");
+  return true;
+}
+function setFormation(hero, t, on) {
+  const list = economy.formations[t];
+  const has = list.includes(hero.uid);
+  if (on === has) return true;
+  if (on) {
+    if (!economy.teamUnlocked(t) || economy.onExpedition(hero.uid) || list.length >= economy.teamSlots) return false;
+    list.push(hero.uid);
+  } else list.splice(list.indexOf(hero.uid), 1);
   economy.emit("roster");
   economy.emit("teams");
   return true;
@@ -5309,6 +5367,21 @@ function assignTeam(hero, team) {
 function placeInTeam(hero, team, replace = null) {
   if (!hero || economy.onExpedition(hero.uid) || !economy.teamUnlocked(team)) return false;
   if (replace && replace.uid === hero.uid) return true;
+  if (team === 1 || team === 2) {
+    const list = economy.formations[team];
+    const a = replace ? list.indexOf(replace.uid) : -1;
+    const b = list.indexOf(hero.uid);
+    if (a >= 0) {
+      if (b >= 0) list[b] = replace.uid;
+      list[a] = hero.uid;
+    } else if (b < 0) {
+      if (list.length >= economy.teamSlots) return false;
+      list.push(hero.uid);
+    }
+    economy.emit("roster");
+    economy.emit("teams");
+    return true;
+  }
   if (replace) {
     const from = hero.team;
     const a = economy.heroes.indexOf(replace);
@@ -5329,7 +5402,7 @@ function placeInTeam(hero, team, replace = null) {
   return true;
 }
 function teamLetter(team) {
-  return team === null || team === void 0 ? "\u2013" : "ABC"[team];
+  return team === 0 ? "\u2605" : "\u2013";
 }
 function allocate(hero, attr) {
   if (pointsAvailable(hero) <= 0) return false;
@@ -6860,8 +6933,8 @@ var HeroDetail = class extends Modal {
       this.levelBtn.setLabel(cost === null ? STR.maxLevel : STR.upLevelBtn(fmt(cost))).setColors(COL.btn, COL.btnBorder).setEnabled(cost !== null && economy.gold >= cost);
     }
     this.fuseBtn.setEnabled(canFuse(h, this.onField()));
-    const t = h.team;
-    this.teamBtn.setLabel(t === null || t === void 0 ? STR.teamBtnNone : STR.teamBtn("ABC"[t]));
+    const ins = [0, 1, 2].filter((t) => economy.inTeam(h, t));
+    this.teamBtn.setLabel(ins.length === 1 ? TEAM_NAMES[ins[0]] : ins.length ? `${STR.teamBtnNone} (${ins.length})` : STR.teamBtnNone);
     if (this.teamChooser.isOpen) this.teamChooser.refresh();
   }
   onPlusDisabled(id) {
@@ -6972,11 +7045,12 @@ var HeroDetail = class extends Modal {
       this.refresh();
     }
   }
+  // Liga/desliga o herói numa equipe: Campanha (entra/sai) ou formação do Colosso/Abismo.
   doTeam(t) {
-    if (!assignTeam(this.hero, t)) {
-      this.scene.toast.show(economy.onExpedition(this.hero.uid) ? STR.expTeamBlocked : STR.teamFull, 1400);
-      return;
-    }
+    const h = this.hero;
+    const on = !economy.inTeam(h, t);
+    const ok = t === 0 ? assignTeam(h, on ? 0 : null) : setFormation(h, t, on);
+    if (!ok) this.scene.toast.show(economy.onExpedition(h.uid) ? STR.expTeamBlocked : STR.teamFull, 1800);
     this.refresh();
   }
 };
@@ -6984,29 +7058,32 @@ var TeamChooser = class extends Modal {
   constructor(scene, onPick) {
     super(scene, 320, 0.6);
     const s = scene;
-    const TOP7 = 300, H3 = 620, X07 = 90, XW5 = W3 - 180;
+    const TOP7 = 330, H3 = 560, X07 = 90, XW5 = W3 - 180;
     this.add(frame(s, W3 / 2, TOP7 + H3 / 2, W3 - 140, H3, COL.panel).setStrokeStyle(4, COL.border).setInteractive());
     this.title = txt(s, W3 / 2, TOP7 + 48, STR.teamPickTitle, 28, TXT.gold, true).setOrigin(0.5).setStroke("#12081c", 5);
-    this.sub = txt(s, W3 / 2, TOP7 + 86, "", 18, TXT.dim).setOrigin(0.5);
-    this.add([this.title, this.sub]);
-    this.rows = [0, 1, 2, null].map((t, i) => {
-      const y = TOP7 + 120 + i * 96;
-      const bg = frame(s, X07, y, XW5, 84, COL.card).setOrigin(0).setStrokeStyle(3, COL.border).setInteractive({ useHandCursor: true });
-      const name = txt(s, X07 + 24, y + 30, t === null ? STR.teamPickNone : STR.teamBtn("ABC"[t]), 22, TXT.main, true).setOrigin(0, 0.5);
-      const info = txt(s, X07 + 24, y + 60, "", 15, TXT.dim).setOrigin(0, 0.5);
-      const tag = txt(s, X07 + XW5 - 24, y + 42, "", 18, TXT.good, true).setOrigin(1, 0.5);
-      const lock = s.add.image(X07 + XW5 - 40, y + 42, "icon_lock");
+    this.sub = txt(s, W3 / 2, TOP7 + 86, "", 18, TXT.main, true).setOrigin(0.5);
+    this.hint = txt(s, W3 / 2, TOP7 + 114, STR.teamPickSub, 14, TXT.dim).setOrigin(0.5);
+    this.add([this.title, this.sub, this.hint]);
+    const icons = ["pp_ic_stage", "pp_ic_colossus", "pp_ic_abyss"];
+    this.rows = [0, 1, 2].map((t, i) => {
+      const y = TOP7 + 144 + i * 100;
+      const bg = frame(s, X07, y, XW5, 88, COL.card).setOrigin(0).setStrokeStyle(3, COL.border).setInteractive({ useHandCursor: true });
+      const ic = s.add.image(X07 + 44, y + 44, icons[t]);
+      ic.setScale(54 / Math.max(ic.width, ic.height));
+      const name = txt(s, X07 + 86, y + 30, TEAM_NAMES[t], 22, TXT.main, true).setOrigin(0, 0.5);
+      const info = txt(s, X07 + 86, y + 60, "", 15, TXT.dim).setOrigin(0, 0.5);
+      const tag = txt(s, X07 + XW5 - 24, y + 44, "", 18, TXT.good, true).setOrigin(1, 0.5);
+      const lock = s.add.image(X07 + XW5 - 40, y + 44, "icon_lock");
       lock.setScale(36 / lock.height).setVisible(false);
       bg.on("pointerup", () => {
         Sfx.play("click");
-        if (t !== null && !economy.teamUnlocked(t)) {
-          s.toast.show(STR.teamLocked(t, BALANCE.teams.unlockWorld[t] + 1), 2200);
+        if (!economy.teamUnlocked(t)) {
+          s.toast.show(STR.teamLocked(), 2200);
           return;
         }
         onPick(t);
-        this.close();
       });
-      this.add([bg, name, info, tag, lock]);
+      this.add([bg, ic, name, info, tag, lock]);
       return { t, bg, name, info, tag, lock };
     });
     this.add(new Button(s, W3 / 2, TOP7 + H3 - 54, 220, 60, STR.close, () => this.close(), { fontSize: 20, color: COL.card, border: COL.border }));
@@ -7022,13 +7099,13 @@ var TeamChooser = class extends Modal {
     if (!h) return;
     this.sub.setText(h.name);
     this.rows.forEach((r) => {
-      const here = (h.team ?? null) === r.t;
-      const locked = r.t !== null && !economy.teamUnlocked(r.t);
+      const here = economy.inTeam(h, r.t);
+      const locked = !economy.teamUnlocked(r.t);
       r.bg.setFillStyle(here ? 3810392 : COL.card).setStrokeStyle(here ? 5 : 3, here ? COL.gold : COL.border);
       r.name.setColor(locked ? TXT.dim : here ? TXT.gold : TXT.main);
-      r.info.setText(r.t === null ? STR.teamPickNoneInfo : locked ? STR.teamLocked(r.t, BALANCE.teams.unlockWorld[r.t] + 1) : STR.teamPickCount(economy.teamMembers(r.t).length, economy.teamSlots));
-      fit(r.info, W3 - 180 - 150);
-      r.tag.setText(here ? STR.teamPickHere : "");
+      r.info.setText(locked ? STR.teamLocked() : STR.teamPickCount(economy.teamMembers(r.t).length, economy.teamSlots));
+      fit(r.info, W3 - 180 - 220);
+      r.tag.setText(locked ? "" : here ? STR.teamPickToggleOn : STR.teamPickToggleOff).setColor(here ? TXT.good : TXT.gold);
       r.lock.setVisible(locked);
     });
   }
@@ -7058,10 +7135,7 @@ function uniqueName(role) {
   return `${pick2(first)} ${pick2(NAME_LAST)} ${economy.nextUid}`;
 }
 function teamWithFreeSlot() {
-  for (let t = 0; t < BALANCE.teams.count; t++) {
-    if (economy.teamUnlocked(t) && economy.teamMembers(t).length < economy.teamSlots) return t;
-  }
-  return null;
+  return economy.teamMembers(0).length < economy.teamSlots ? 0 : null;
 }
 function createRandomHero(rarity, roleWanted = null) {
   const role = roleWanted && ROLE_IDS.includes(roleWanted) ? roleWanted : pick2(ROLE_IDS);
@@ -9468,8 +9542,8 @@ function assignCapsules(onField, priorityTeam) {
   }
   const inCap = new Set(caps.filter((u) => u !== null));
   const candidates = economy.heroes.filter((h) => !onField.has(h.uid) && !inCap.has(h.uid) && h.energy < maxEnergy(h) && !economy.onExpedition(h.uid)).sort((a, b) => {
-    const pa = a.team === priorityTeam ? 0 : a.team !== null ? 1 : 2;
-    const pb = b.team === priorityTeam ? 0 : b.team !== null ? 1 : 2;
+    const pa = economy.inTeam(a, priorityTeam) ? 0 : a.team !== null ? 1 : 2;
+    const pb = economy.inTeam(b, priorityTeam) ? 0 : b.team !== null ? 1 : 2;
     return pa - pb || a.energy / maxEnergy(a) - b.energy / maxEnergy(b);
   });
   for (let i = 0; i < economy.capsulesUnlocked && candidates.length; i++) {
@@ -9492,7 +9566,7 @@ function applyOfflineRecovery(seconds) {
   const none = /* @__PURE__ */ new Set();
   const steps = 20;
   for (let i = 0; i < steps; i++) {
-    assignCapsules(none, (economy.activeTeam + 1) % BALANCE.teams.count);
+    assignCapsules(none, economy.activeTeam);
     recover(secs / steps, none);
   }
 }
@@ -10207,7 +10281,7 @@ var BattleScene = class extends Phaser.Scene {
     const team = economy.activeTeam;
     for (const b of [...this.field.values()]) {
       const h = economy.heroByUid(b.uid);
-      if (!h || h !== b.hero || h.team !== team) this.removeBomber(b, false);
+      if (!h || h !== b.hero || !economy.inTeam(h, team)) this.removeBomber(b, false);
     }
     this.fillFromTeam(team);
     if (this.field.size === 0) this.tryRotate();
@@ -10224,17 +10298,12 @@ var BattleScene = class extends Phaser.Scene {
       this.spawnBomber(h, 300 + this.field.size * 150);
     }
   }
-  // Procura a próxima equipe pronta (A → B → C → A). A atual entra por último.
+  // Campo vazio: espera alguém da equipe do modo recuperar (as equipes não giram mais; 05/12).
   tryRotate() {
-    const n = BALANCE.teams.count;
-    for (let k = 1; k <= n; k++) {
-      const t = (economy.activeTeam + k) % n;
-      if (!economy.teamUnlocked(t) || !economy.teamMembers(t).some((h) => this.heroReady(h))) continue;
-      const changed = t !== economy.activeTeam;
-      economy.activeTeam = t;
+    const t = economy.activeTeam;
+    if (economy.teamMembers(t).some((h) => this.heroReady(h))) {
       this.benched.clear();
       this.fillFromTeam(t);
-      if (changed) this.game.events.emit("team-rotated", t);
       this.setWaiting(false);
       return;
     }
@@ -10263,7 +10332,7 @@ var BattleScene = class extends Phaser.Scene {
     economy.goldRate = economy.goldRate * (1 - k) + this.tickGold / dt * k;
     this.tickGold = 0;
     const onField = this.onFieldSet();
-    assignCapsules(onField, (economy.activeTeam + 1) % BALANCE.teams.count);
+    assignCapsules(onField, economy.activeTeam);
     recover(dt, onField);
     this.game.events.emit("energy-tick");
     if (!this.stageClearing && (this.field.size === 0 || this.field.size < economy.teamSlots)) this.syncField();
@@ -14331,7 +14400,8 @@ var GoalsPanel = class extends Panel {
     this.cmdProg = txt(s, 430, cy + 114, "", 17, TXT.dim).setOrigin(0, 0.5);
     this.cmdTip = txt(s, 48, cy + 184, STR.cmdTip, 17, TXT.dim).setOrigin(0, 0.5).setWordWrapWidth(W15 - 96);
     this.cmdBtn = new Button(s, 590, cy + 100, 180, 64, STR.cmdBtn, () => {
-      if (economy.claimStarSlot()) this.toast(STR.cmdClaimed(economy.teamSlots));
+      const r = economy.claimStarSlot();
+      if (r) this.toast(STR.cmdClaimed(economy.teamSlots, r));
     }, { fontSize: 22 });
     v.add([this.cmdField, this.cmdNext, this.cmdBar, this.cmdProg, this.cmdTip, this.cmdBtn]);
   }
@@ -14350,7 +14420,7 @@ var GoalsPanel = class extends Panel {
     this.bonusBtn.setLabel(economy.daily.bonusClaimed ? STR.claimed : STR.collect).setEnabled(bonusReady());
     const n = economy.starSlotNext();
     this.cmdField.setText(STR.cmdField(economy.teamSlots));
-    fit(this.cmdNext.setText(n ? STR.cmdNext(n.target) : STR.cmdMax), 430);
+    fit(this.cmdNext.setText(n ? STR.cmdNext(n.target, n.reward) : STR.cmdMax), 430);
     this.cmdBar.setVisible(!!n);
     this.cmdProg.setVisible(!!n);
     if (n) {
@@ -14735,13 +14805,7 @@ function nextGoals() {
     if (left > 0) out.push(STR.goalBoss(left));
     else out.push(STR.goalBossNow);
   }
-  for (let t = 1; t < BALANCE.teams.count; t++) {
-    if (!economy.teamUnlocked(t)) {
-      out.push(STR.goalTeam(t, BALANCE.teams.unlockWorld[t] + 1));
-      break;
-    }
-  }
-  if (!economy.endlessUnlocked()) out.push(STR.goalAbyss);
+  if (!economy.endlessUnlocked()) out.push(STR.goalTeam());
   return out;
 }
 
@@ -15077,7 +15141,7 @@ var itemOut = (it) => ({
   a: (it.affixes || []).map((x) => [x.attr, x.roll])
 });
 function buildShowcase() {
-  const team = economy.heroes.filter((h) => h.team === economy.activeTeam);
+  const team = economy.teamMembers(economy.activeTeam);
   const list = (team.length ? team : [...economy.heroes].sort((a, b) => b.level - a.level)).slice(0, 6);
   return {
     v: 1,
@@ -15684,13 +15748,14 @@ var Dock = class {
     this.buildToday();
     this.refresh();
   }
-  // ---------- Equipes A/B/C e Poder ----------
+  // ---------- Equipes (Campanha / Colosso / Abismo) e Poder ----------
   buildTeamRow() {
     const s = this.scene;
     this.teamChips = [0, 1, 2].map((t) => {
       const x = PAD + t * 70;
       const bg = frame(s, x, ROW_Y, 62, 48, 1182238).setOrigin(0).setStrokeStyle(3, 4863e3);
-      const label = txt(s, x + 31, ROW_Y + 24, "ABC"[t], 24, TXT.main, true).setOrigin(0.5);
+      const label = s.add.image(x + 31, ROW_Y + 24, ["pp_ic_stage", "pp_ic_colossus", "pp_ic_abyss"][t]);
+      label.setScale(38 / Math.max(label.width, label.height));
       const lock = s.add.image(x + 56, ROW_Y + 4, "icon_lock").setScale(2.6);
       const field = s.add.circle(x + 8, ROW_Y + 8, 6, 7328619).setStrokeStyle(2, 1182238);
       bg.setInteractive({ useHandCursor: true }).on("pointerup", () => this.tapTeam(t));
@@ -15726,10 +15791,10 @@ var Dock = class {
       c.field.setVisible(open && onField && economy.mode !== "idle");
       if (viewing) c.bg.setFillStyle(15775792).setStrokeStyle(3, 6961670);
       else c.bg.setFillStyle(1182238).setStrokeStyle(3, open ? 8016920 : 3811864);
-      c.label.setColor(viewing ? "#3a1a04" : open ? TXT.main : "#6a5a80");
+      c.label.setAlpha(open ? 1 : 0.4);
     });
     const have = teamPower(shown);
-    if (economy.mode === "campaign") {
+    if (economy.mode === "campaign" && shown === 0) {
       const need = recommendedPower();
       const state = have >= need ? "good" : have >= need * BALANCE.power.warn ? "close" : "hard";
       this.powerState = state;
@@ -15972,7 +16037,7 @@ var TeamPicker = class extends Modal {
     this.open();
   }
   candidates() {
-    return economy.heroes.filter((h) => h.team !== this.team && !economy.onExpedition(h.uid)).map((h) => ({ h, p: statsOf(h).power })).sort((a, b) => b.p - a.p).map((x) => x.h);
+    return economy.heroes.filter((h) => !economy.inTeam(h, this.team) && !economy.onExpedition(h.uid)).map((h) => ({ h, p: statsOf(h).power })).sort((a, b) => b.p - a.p).map((x) => x.h);
   }
   turn(d) {
     const pages = Math.max(1, Math.ceil(this.candidates().length / PER_PAGE6));
@@ -15990,7 +16055,8 @@ var TeamPicker = class extends Modal {
   removeCurrent() {
     const h = this.current;
     if (!h) return;
-    assignTeam(h, null);
+    if (this.team === 0) assignTeam(h, null);
+    else setFormation(h, this.team, false);
     this.close();
     this.onDone?.(STR.pickerRemoved(h.name));
   }
@@ -15998,7 +16064,7 @@ var TeamPicker = class extends Modal {
     return `${RARITY_NAMES[h.rarity]} \xB7 ${ROLES2[h.role]?.name ?? ""} \xB7 ${STR.levelShort(h.level)}`;
   }
   refresh() {
-    this.title.setText(STR.pickerTitle("ABC"[this.team], this.slot + 1));
+    this.title.setText(STR.pickerTitle(TEAM_NAMES[this.team], this.slot + 1));
     const cur = this.current;
     this.curParts.forEach((o) => o.setVisible(!!cur));
     this.emptyCur.setVisible(!cur);
@@ -16026,8 +16092,9 @@ var TeamPicker = class extends Modal {
       fit(r.name.setText(h.name), 300);
       r.info.setText(this.heroInfo(h)).setColor(RARITY_TEXT[h.rarity]);
       r.power.setText(STR.pickerPower(fmt(statsOf(h).power)));
-      r.tag.setText(h.team === null || h.team === void 0 ? STR.pickerNoTeam : STR.pickerInTeam("ABC"[h.team]));
-      r.tag.setColor(h.team === null || h.team === void 0 ? TXT.dim : TXT.gold);
+      const ins = [0, 1, 2].filter((t) => economy.inTeam(h, t));
+      fit(r.tag.setText(ins.length ? ins.map((t) => TEAM_NAMES[t]).join(" \xB7 ") : STR.pickerNoTeam), 110);
+      r.tag.setColor(ins.length ? TXT.gold : TXT.dim);
       r.go.setText(cur ? STR.pickerSwap : STR.pickerPut);
     });
   }
@@ -17932,7 +17999,7 @@ var UIScene = class extends Phaser.Scene {
         this.showTab("goals");
         this.panels.goals.showView("abyss");
       },
-      onTeamLocked: (t) => this.toast.show(STR.teamLocked(t, (BALANCE.teams.unlockWorld[t] ?? 0) + 1), 2400),
+      onTeamLocked: () => this.toast.show(STR.teamLocked(), 2400),
       onPowerTap: (st) => {
         if (st === "hard") this.toast.show(STR.hardStage, 2600);
       }
@@ -18876,7 +18943,7 @@ ${items.length ? STR.offlineEnergy : STR.offlineNothing}`;
   }
   // Equipe nova liberada (Chefe vencido): comemora uma vez.
   celebrateTeam(t) {
-    economy.teamsSeen.push(t);
+    for (const x of [1, 2]) if (!economy.teamsSeen.includes(x)) economy.teamsSeen.push(x);
     SaveSystem.save(economy);
     Sfx.play("fanfare");
     this.cameras.main.flash(220, 255, 230, 150);
